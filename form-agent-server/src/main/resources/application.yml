@@ -14,3 +14,9 @@ spring:
     init:
       mode: always
       schema-locations: classpath:workflow-schema.sql
+
+formagent:
+  worker:
+    enabled: ${WORKER_ENABLED:true}
+    concurrency: ${WORKER_CONCURRENCY:2}
+    poll-ms: ${WORKER_POLL_MS:1000}

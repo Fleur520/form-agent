@@ -53,6 +53,8 @@ public class WorkflowController {
         ObjectNode schema = mapper.createObjectNode();
         schema.put("formKey", key);
         schema.put("name", requiredText(body, "name", 200));
+        schema.put("domain", optionalText(body, "domain", 50));
+        schema.put("extractionRules", optionalText(body, "extractionRules", 4000));
         JsonNode fields = body.path("fields");
         if (!fields.isArray() || fields.isEmpty() || fields.size() > 100) throw bad("1-100 fields required");
         ArrayNode normalized = schema.putArray("fields");
@@ -74,6 +76,10 @@ public class WorkflowController {
             if (unit.isBlank()) n.putNull("unit"); else n.put("unit", unit);
             copyStrings(field, n, "aliases", 30);
             copyStrings(field, n, "options", 100);
+            copyStrings(field, n, "excludeKeywords", 30);
+            n.put("section", optionalText(field, "section", 200));
+            n.put("selectionStrategy", optionalText(field, "selectionStrategy", 100));
+            n.put("group", optionalText(field, "group", 100));
             if (type.equals("enum") && n.path("options").isEmpty()) throw bad("Enum options required");
         }
         return schema;
@@ -103,7 +109,7 @@ public class WorkflowController {
         ObjectNode schema = normalizeForm(body);
         String key = schema.path("formKey").asText();
         // PostgreSQL transaction-scoped advisory lock serializes revisions of the same key.
-        db.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> { rs.next(); return null; }, key);
+        db.query("SELECT pg_advisory_xact_lock(hashtext(?))", (org.springframework.jdbc.core.ResultSetExtractor<Void>) rs -> { rs.next(); return null; }, key);
         Integer next = db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM form_version WHERE form_key=?", Integer.class, key);
         UUID id = UUID.randomUUID();
         db.update("INSERT INTO form_version(id,form_key,version,schema_json) VALUES (?,?,?,CAST(? AS jsonb))",
@@ -130,7 +136,7 @@ public class WorkflowController {
     public Map<String,Object> createTask(@RequestBody JsonNode body) {
         UUID id = uuid(body, "taskId");
         UUID formId = uuid(body, "formVersionId");
-        JsonNode schema = (JsonNode) form(formId).get("schema");
+        form(formId);
         String text = optionalText(body, "documentText", 80000);
         String image = optionalText(body, "imageDataUri", 14_000_000);
         if (text.isBlank() == image.isBlank()) throw bad("Provide exactly one document source");
@@ -142,7 +148,7 @@ public class WorkflowController {
         input.put("filename", optionalText(body, "filename", 255));
         int inserted = db.update("""
             INSERT INTO extraction_task(id,form_version_id,idempotency_key,status,input_json,attempts)
-            VALUES (?,?,?,'RUNNING',CAST(? AS jsonb),1) ON CONFLICT (id) DO NOTHING
+            VALUES (?,?,?,'PENDING',CAST(? AS jsonb),0) ON CONFLICT (id) DO NOTHING
             """, id, formId, id.toString(), input.toString());
         if (inserted == 0) {
             Map<String,Object> existing = task(id);
@@ -150,31 +156,7 @@ public class WorkflowController {
                 throw conflict("Task ID already used for a different input");
             return existing;
         }
-        ObjectNode request = mapper.createObjectNode();
-        request.set("fields", schema.path("fields"));
-        request.put("document_text", text);
-        if (!image.isBlank()) request.put("image_data_uri", image);
-        // No transaction or DB connection held during a paid model call.
-        try {
-            var response = ai.extract(request.toString());
-            if (!response.getStatusCode().is2xxSuccessful()) {
-                fail(id, "AI service rejected the document or model request");
-            } else {
-                JsonNode result = mapper.readTree(response.getBody());
-                if (result == null || !result.path("draft").isObject() || !result.path("evidence").isArray())
-                    fail(id, "Invalid AI response");
-                else db.update("UPDATE extraction_task SET status='REVIEW',result_json=CAST(? AS jsonb),updated_at=now() WHERE id=? AND status='RUNNING'",
-                    result.toString(), id);
-            }
-        } catch (Exception ex) {
-            fail(id, "Extraction failed; create a new task to retry");
-        }
         return task(id);
-    }
-    private void fail(UUID id, String message) {
-        ObjectNode error = mapper.createObjectNode().put("error", message);
-        db.update("UPDATE extraction_task SET status='FAILED',result_json=CAST(? AS jsonb),updated_at=now() WHERE id=? AND status='RUNNING'",
-            error.toString(), id);
     }
     private UUID uuid(JsonNode body, String key) {
         try { return UUID.fromString(requiredText(body, key, 36)); }
@@ -182,7 +164,7 @@ public class WorkflowController {
     }
     @GetMapping("/tasks")
     public List<Map<String,Object>> tasks(@RequestParam(required=false) String status) {
-        if (status != null && !Set.of("RUNNING","REVIEW","FAILED","COMPLETED").contains(status)) throw bad("Invalid status");
+        if (status != null && !Set.of("PENDING","RUNNING","REVIEW","FAILED","COMPLETED").contains(status)) throw bad("Invalid status");
         String sql = """
             SELECT t.id,t.form_version_id,t.status,t.created_at,t.updated_at,f.form_key,f.version,
                    f.schema_json->>'name' AS form_name
@@ -206,6 +188,7 @@ public class WorkflowController {
             Map<String,Object> m = new LinkedHashMap<>();
             m.put("id",rs.getObject("id")); m.put("formVersionId",rs.getObject("form_version_id"));
             m.put("status",rs.getString("status")); m.put("input",parse(rs.getObject("input_json")));
+            m.put("attempts",rs.getInt("attempts")); m.put("updatedAt",rs.getTimestamp("updated_at").toInstant().toString());
             m.put("result",parse(rs.getObject("result_json"))); m.put("review",parse(rs.getObject("review_json")));
             m.put("createdAt",rs.getTimestamp("created_at").toInstant().toString());
             return m;

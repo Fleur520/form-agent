@@ -8,3 +8,7 @@ spring:
       mode: never
 ai:
   base-url: http://localhost:8000
+
+formagent:
+  worker:
+    enabled: false

@@ -8,6 +8,7 @@ import json
 import urllib.request
 import urllib.error
 import uuid
+import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--confirm-mock", action="store_true")
@@ -48,6 +49,11 @@ task_id = str(uuid.uuid4())
 body = {"taskId": task_id, "formVersionId": f1["id"],
         "documentText": "WBC: 6.25 10^9/L\nDate: 2026-12-07\nResult: normal"}
 task = api("/tasks", body)
+for _ in range(60):
+    if task["status"] not in ("PENDING", "RUNNING"):
+        break
+    time.sleep(1)
+    task = api("/tasks/" + task_id)
 assert task["status"] == "REVIEW" and task["result"]["mode"] == "mock", task["status"]
 assert task["result"]["draft"]["wbc"]["rawValue"] == "6.25"
 assert api("/tasks", body)["id"] == task_id
@@ -70,3 +76,17 @@ assert api("/tasks/" + task_id)["review"]["audit"]["wbc"]["original"]["rawValue"
 assert any(t["id"] == task_id for t in api("/tasks?status=COMPLETED"))
 print("PASS: form versions, mock extraction, duplicate request, evidence, review gates, persistence and export")
 print("Synthetic test task:", task_id)
+
+
+# Copilot preview and proposal gates (no real GLM calls in mock mode).
+session=api("/copilot/sessions",{})
+candidate=api("/copilot/sessions/"+session["id"]+"/chat",{"schema":schema,"message":"Keep source evidence"})
+assert candidate["mode"]=="mock" and candidate["proposalId"]
+proposal_path="/copilot/proposals/"+candidate["proposalId"]
+api(proposal_path+"/apply",{"confirmed":True,"schema":{**schema,"name":"edited"}},409)
+applied=api(proposal_path+"/apply",{"confirmed":True,"schema":schema})
+assert "Keep source evidence" in applied["schema"]["extractionRules"]
+preview=api("/copilot/preview",{"schema":applied["schema"]})
+assert preview["artifact"]["artifactHash"]
+api(proposal_path+"/apply",{"confirmed":True,"schema":schema},409)
+print("PASS: Copilot proposal and prompt preview gates")

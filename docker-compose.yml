@@ -22,6 +22,9 @@ services:
       GLM_OCR_MODEL: ${GLM_OCR_MODEL:-glm-ocr}
       GLM_TEXT_MODEL: ${GLM_TEXT_MODEL:-glm-5.3-flash}
       GLM_VISION_MODEL: ${GLM_VISION_MODEL:-glm-5.4}
+      GLM_COPILOT_MODEL: ${GLM_COPILOT_MODEL:-glm-5.3-flash}
+      GLM_MAX_CONCURRENCY: ${GLM_MAX_CONCURRENCY:-4}
+      GLM_GROUP_CONCURRENCY: ${GLM_GROUP_CONCURRENCY:-2}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 5s
@@ -31,6 +34,7 @@ services:
     build: ./form-agent-server
     environment:
       AI_BASE_URL: http://ai:8000
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-form_agent}
       DB_USER: ${POSTGRES_USER:-form_agent}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only-change-me}

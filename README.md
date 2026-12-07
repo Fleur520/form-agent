@@ -1,37 +1,32 @@
-# FormAgent
+# FormAgent V0.4
 
-全 GLM 的 AI 文档结构化与动态表单平台。Vue3 + Java 21/Spring Boot + Python/FastAPI/LangGraph + PostgreSQL。
+全 GLM 智能文档结构化与动态表单平台。Vue3 + Java 21/Spring Boot + Python/FastAPI/LangGraph + PostgreSQL。
 
 ## 启动
+首次下载：
 ```bash
+git clone https://github.com/Fleur520/form-agent.git
+cd form-agent
 cp .env.example .env
 docker compose up -d --build
 ```
-Windows PowerShell 使用 Copy-Item .env.example .env。浏览 http://localhost:8080。默认 mock，不消耗 GLM 额度。依次发布示例表单、执行示例文本提取、核对字段、确认入库、在数据中心查看和导出 JSON。保留 PostgreSQL volume 即保留记录；不要执行 down -v。
+已有仓库执行 git pull origin main，保留现有 .env 和 PostgreSQL volume。Windows PowerShell 首次配置使用 Copy-Item .env.example .env。
+访问 http://localhost:8080 。默认 mock，不消耗模型额度。配置表单、Copilot 候选确认、Prompt 预览、发布、创建采集任务、等待异步提取、人工审核和导出。禁止 docker compose down -v，除非明确要删除数据。
 
-真实模型：在本地 .env 设置 GLM_MODE=live、GLM_API_KEY=智谱标准 API Key，按账户调整 GLM_OCR_MODEL/GLM_TEXT_MODEL；重新启动容器。上传 PNG/JPEG/PDF（本版最大 10MB），调用 GLM-OCR 后进行文本结构化。不得提交密钥或真实医疗数据。默认只绑定本机；开发版无身份认证，不可暴露公网。
-
-## 文档
-- docs/main-flow.md：主流程规格、API、状态与验收
-- docs/architecture.md：架构决策
-- docs/roadmap.md：后续路线
-- AGENTS.md：研发约束
+真实模型：本地 .env 配置 GLM_MODE=live 和智谱标准 API Key，模型 ID 按账户权限调整。新增 GLM_COPILOT_MODEL、GLM_MAX_CONCURRENCY、GLM_GROUP_CONCURRENCY、WORKER_CONCURRENCY（有默认值）。重新 docker compose up -d --build。仅上传虚构或脱敏样本。图像视觉复核为明确确认后单字段调用原图，不自动回填；PDF 视觉复核及局部裁剪尚未支持。
 
 ## 测试
 ```bash
 cd form-agent-ai
 pip install -r requirements-dev.txt
 python -m pytest -q
-```
-Java: form-agent-server 下 mvn test。Web: form-agent-web 下 npm install && npm run build。完整 PostgreSQL 集成需 Docker Compose 后执行主流程验收。当前提交不代表真实模型、Docker 构建或端到端测试已通过。
-
-## 当前范围
-v0.2 主流程 MVP：可视化标量字段配置、表单不可变发布、同步提取任务、OCR 文本证据、人工审核、JSONB 持久化、单条 JSON 导出。暂不支持动态子表、自动单位转换、原图精确坐标高亮、视觉复核、持久化异步调度、身份认证、MinIO。详见规格。
-
-### 主流程集成验收（仅 mock 模式）
-启动服务后执行：
-```bash
+cd ..
+python evals/regression.py
 docker compose exec ai python -c "import os; assert os.environ['GLM_MODE']=='mock'"
 python scripts/smoke-test.py --confirm-mock
 ```
-脚本创建虚构表单和测试任务并保留记录，验证发布版本、提取、重复请求、审核门禁、入库和导出。重启服务后的持久化需另外核对。尚未在当前环境执行该脚本。
+Java: form-agent-server 下 mvn test；Web: form-agent-web 下 npm install && npm run build。
+以上命令为待执行验收，不代表已通过。真实模型、Docker 与 PostgreSQL 端到端测试需实机验证。
+
+## 范围
+见 docs/v0.4.md。主流程升级、Copilot、Prompt 缓存、任务队列和视觉建议已编写；动态子表、持久化 LangGraph Checkpoint、SSE、身份认证及租户隔离、生产存储和大规模评测尚未实现。默认仅绑定本机，开发版不得公网暴露或处理真实患者数据。

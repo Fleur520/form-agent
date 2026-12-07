@@ -22,3 +22,30 @@ CREATE TABLE IF NOT EXISTS extraction_task (
 );
 ALTER TABLE extraction_task ADD COLUMN IF NOT EXISTS review_json jsonb;
 CREATE INDEX IF NOT EXISTS idx_task_status ON extraction_task(status, created_at);
+
+-- v0.4 additive upgrade (works with existing volumes).
+CREATE TABLE IF NOT EXISTS form_copilot_session (
+    id uuid PRIMARY KEY,
+    revision bigint NOT NULL DEFAULT 0,
+    history_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS form_copilot_proposal (
+    id uuid PRIMARY KEY,
+    session_id uuid NOT NULL REFERENCES form_copilot_session(id),
+    base_json jsonb NOT NULL,
+    proposed_json jsonb NOT NULL,
+    status varchar(20) NOT NULL CHECK(status IN ('PENDING','APPLIED','REJECTED')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_task_lease ON extraction_task(status, lease_until);
+
+CREATE TABLE IF NOT EXISTS vision_review (
+  id uuid PRIMARY KEY,
+  task_id uuid NOT NULL REFERENCES extraction_task(id),
+  field_code varchar(64) NOT NULL,
+  suggestion_json jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_vision_task ON vision_review(task_id,created_at);

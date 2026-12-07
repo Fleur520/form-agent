@@ -34,5 +34,7 @@ def validate_draft(artifact, blocks, result):
                     issues.append("invalid_number")
             if field.get("unit") and field["unit"] != row["rawUnit"]:
                 issues.append("unit_mismatch")
+        if row["status"] == "found" and any(term.casefold() in by_id.get(i,"").casefold() for term in field.get("excludeKeywords",[]) for i in ids):
+            issues.append("excluded_keyword_in_evidence")
         draft[code] = {**row, "issues": issues, "reviewStatus": "PENDING"}
     return draft

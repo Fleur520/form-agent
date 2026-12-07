@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[]}
-type FormSchema = {formKey:string; name:string; fields:Field[]}
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[];excludeKeywords?:string[];section?:string;selectionStrategy?:string;group?:string}
+type FormSchema = {formKey:string; name:string; fields:Field[];domain?:string;extractionRules?:string}
 type FormVersion = {id:string; version:number; schema:FormSchema; createdAt:string}
 type Evidence = {id:string; page:number|null; text:string; bbox:number[]|null}
 type Draft = {status:string;rawValue:string|null;rawUnit:string|null;evidenceBlockIds:string[];issues:string[];reviewStatus:string}
-type Task = {id:string;formVersionId:string;status:string;input:{documentText:string;imageDataUri:string;filename:string};result:{mode?:string;draft?:Record<string,Draft>;evidence?:Evidence[];error?:string}|null;review:{values:Record<string,unknown>;audit:Record<string,unknown>;reviewedAt:string}|null}
+type Task = {id:string;formVersionId:string;status:string;attempts?:number;input:{documentText:string;imageDataUri:string;filename:string};result:{mode?:string;draft?:Record<string,Draft>;evidence?:Evidence[];error?:string;metrics?:{durationMs:number;ocrCacheHit:boolean;artifactHash:string;promptVersion:string}}|null;review:{values:Record<string,unknown>;audit:Record<string,unknown>;reviewedAt:string}|null}
 type Summary = {id:string;formName:string;formKey:string;version:number;status:string;createdAt:string}
 const sampleFields = ():Field[]=>[
   {code:'wbc',label:'白细胞计数',type:'decimal',aliases:['WBC','白细胞'],description:'本次实测结果，不取参考范围',unit:'10^9/L',required:true,options:[]},
@@ -28,15 +28,69 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const selectedEvidence = ref<string[]>([])
+const visionSuggestions = ref<Record<string,{status:string;rawValue:string|null;rawUnit:string|null;quote:string}>>({})
+async function inspectVision(code:string){await run(async()=>{
+  if(!task.value||!window.confirm('将调用付费 GLM 视觉模型核对当前字段，是否继续？'))return
+  const r=await api<{result:{suggestion:{status:string;rawValue:string|null;rawUnit:string|null;quote:string}}}>('/tasks/'+task.value.id+'/vision/'+code,'POST',{confirmed:true})
+  visionSuggestions.value[code]=r.result.suggestion
+})}
 const values = ref<Record<string,string>>({})
 const notes = ref<Record<string,string>>({})
 const confirmed = ref(false)
 const requestId = ref('')
 const requestSignature = ref('')
 const filter = ref('')
+const copilotSession = ref('')
+const copilotInput = ref('')
+const copilotHistory = ref<{role:string;content:string}[]>([])
+const proposal = ref<{proposalId:string;schema:FormSchema}|null>(null)
+const promptPreview = ref('')
+let pollTimer:ReturnType<typeof setInterval>|undefined
+async function sendCopilot(){await run(async()=>{
+  if(!copilotInput.value.trim())throw new Error('请输入表单配置要求')
+  if(!copilotSession.value){const s=await api<{id:string}>('/copilot/sessions','POST');copilotSession.value=s.id}
+  const message=copilotInput.value
+  const r=await api<{reply:string;proposalId?:string;schema?:FormSchema}>('/copilot/sessions/'+copilotSession.value+'/chat','POST',{schema:schema.value,message})
+  copilotHistory.value.push({role:'user',content:message},{role:'assistant',content:r.reply})
+  proposal.value=r.proposalId&&r.schema?{proposalId:r.proposalId,schema:r.schema}:null
+  copilotInput.value=''
+})}
+async function applyProposal(){await run(async()=>{
+  const p=proposal.value;if(!p)return
+  const r=await api<{schema:FormSchema}>('/copilot/proposals/'+p.proposalId+'/apply','POST',{confirmed:true,schema:schema.value})
+  schema.value=r.schema;proposal.value=null;promptPreview.value='';notice.value='建议已应用到本地草稿，需重新发布才能生效'
+})}
+async function rejectProposal(){await run(async()=>{
+  if(!proposal.value)return
+  await api('/copilot/proposals/'+proposal.value.proposalId+'/reject','POST')
+  proposal.value=null
+})}
+async function previewPrompt(){await run(async()=>{
+  promptPreview.value=JSON.stringify(await api('/copilot/preview','POST',{schema:schema.value}),null,2)
+})}
+const diff = computed(()=>{
+  if(!proposal.value)return []
+  const before=schema.value, after=proposal.value.schema
+  const changes:{path:string;before:string;after:string}[]=[]
+  for(const key of ['name','domain','extractionRules'] as const){
+    if((before[key]||'')!==(after[key]||''))changes.push({path:key,before:before[key]||'',after:after[key]||''})
+  }
+  const old=new Map(before.fields.map(f=>[f.code,f]))
+  const next=new Map(after.fields.map(f=>[f.code,f]))
+  for(const code of new Set([...old.keys(),...next.keys()])){
+    const a=old.get(code),b=next.get(code)
+    if(!a||!b){changes.push({path:code,before:a?JSON.stringify(a):'（新增）',after:b?JSON.stringify(b):'（删除）'});continue}
+    for(const key of ['label','type','aliases','description','unit','required','options','excludeKeywords','section','selectionStrategy','group'] as const){
+      const x=a[key]??'',y=b[key]??''
+      if(JSON.stringify(x)!==JSON.stringify(y))changes.push({path:code+'.'+key,before:JSON.stringify(x),after:JSON.stringify(y)})
+    }
+  }
+  if(before.fields.map(f=>f.code).join(',')!==after.fields.map(f=>f.code).join(','))changes.push({path:'字段顺序',before:before.fields.map(f=>f.code).join(','),after:after.fields.map(f=>f.code).join(',')})
+  return changes
+})
 const sourceMode = ref<'text'|'file'>('text')
 const visibleFields = computed(()=>activeForm.value?.schema.fields||[])
-const statuses:Record<string,string>={RUNNING:'提取中',REVIEW:'待审核',FAILED:'失败',COMPLETED:'已入库'}
+const statuses:Record<string,string>={PENDING:'排队中',RUNNING:'提取中',REVIEW:'待审核',FAILED:'失败',COMPLETED:'已入库'}
 const titles = [{id:'form',label:'01 表单设计'},{id:'extract',label:'02 文档采集'},{id:'review',label:'03 原文审核'},{id:'records',label:'04 数据中心'}] as const
 async function api<T>(path:string, method='GET', body?:unknown):Promise<T>{
   const response=await fetch('/api'+path,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined})
@@ -51,7 +105,15 @@ async function run(fn:()=>Promise<void>){
 }
 async function loadForms(){forms.value=await api<FormVersion[]>('/forms');if(!selectedId.value&&forms.value.length)selectedId.value=forms.value[0].id}
 async function loadTasks(){tasks.value=await api<Summary[]>('/tasks'+(filter.value?'?status='+filter.value:''))}
-onMounted(()=>run(async()=>{await loadForms();await loadTasks()}))
+onMounted(()=>{
+  void run(async()=>{await loadForms();await loadTasks()})
+  pollTimer=setInterval(()=>{
+    if(busy.value||step.value!=='review'||!task.value||!['PENDING','RUNNING'].includes(task.value.status))return
+    const id=task.value.id
+    void run(async()=>{await openTask(id);await loadTasks()})
+  },2500)
+})
+onUnmounted(()=>{if(pollTimer)clearInterval(pollTimer)})
 function addField(){let i=schema.value.fields.length+1;while(schema.value.fields.some(f=>f.code==='field_'+i))i++;schema.value.fields.push({code:'field_'+i,label:'新字段',type:'string',aliases:[],description:'',unit:null,required:false,options:[]})}
 function moveField(i:number,d:number){const j=i+d;if(j<0||j>=schema.value.fields.length)return;const a=schema.value.fields;[a[i],a[j]]=[a[j],a[i]]}
 function editSelected(){if(chosenForm.value)schema.value=JSON.parse(JSON.stringify(chosenForm.value.schema))}
@@ -73,7 +135,11 @@ function selectFile(event:Event){
 async function openTask(id:string){
   const t=await api<Task>('/tasks/'+id)
   const f=await api<FormVersion>('/forms/'+t.formVersionId)
-  task.value=t;activeForm.value=f;selectedEvidence.value=[];confirmed.value=false
+  task.value=t;activeForm.value=f;selectedEvidence.value=[];confirmed.value=false;visionSuggestions.value={}
+  if(t.status==='REVIEW'||t.status==='COMPLETED'){
+    const history=await api<{fieldCode:string;result:{suggestion:{status:string;rawValue:string|null;rawUnit:string|null;quote:string}}}[]>('/tasks/'+id+'/vision')
+    for(const h of history)if(!visionSuggestions.value[h.fieldCode])visionSuggestions.value[h.fieldCode]=h.result.suggestion
+  }
   values.value={};notes.value={}
   for(const field of f.schema.fields){
     const stored=t.review?.values[field.code]
@@ -119,13 +185,14 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
       <div class="side-bottom">全 GLM · Schema 驱动<br><small>仅限开发测试 / 脱敏数据</small></div>
     </aside>
     <main>
-      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">MVP 0.2 · 本地工作台</span></header>
+      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">MVP 0.4 · 本地工作台</span></header>
       <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="message"/>
       <el-alert v-if="notice" :title="notice" type="success" show-icon :closable="false" class="message"/>
       <template v-if="step==='form'">
         <section class="panel">
           <div class="section-title"><div><h2>动态表单设计</h2><p>配置字段语义，发布后由程序自动生成提取 Prompt 与 JSON Schema。</p></div><el-button :disabled="busy" @click="addField">＋ 添加字段</el-button></div>
           <div class="two"><label>表单名称<el-input v-model="schema.name"/></label><label>表单编码<el-input v-model="schema.formKey"/></label></div>
+          <div class="two"><label>行业<el-input v-model="schema.domain" placeholder="如 medical、contract"/></label><label>表单级提取规则<el-input v-model="schema.extractionRules" placeholder="例如同一次检查事件"/></label></div>
           <div v-for="(f,i) in schema.fields" :key="i" class="field-card">
             <div class="field-head"><strong>字段 {{i+1}}</strong><div><el-button size="small" :disabled="i===0" @click="moveField(i,-1)">上移</el-button><el-button size="small" :disabled="i===schema.fields.length-1" @click="moveField(i,1)">下移</el-button><el-button size="small" type="danger" plain @click="schema.fields.splice(i,1)">删除</el-button></div></div>
             <div class="field-grid">
@@ -135,10 +202,25 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
               <label>识别别名（逗号分隔）<el-input :model-value="f.aliases.join(',')" @update:model-value="f.aliases=$event.split(/[,，]/)"/></label>
               <label>提取语义<el-input v-model="f.description"/></label>
               <label v-if="f.type==='enum'">选项（逗号分隔）<el-input :model-value="f.options.join(',')" @update:model-value="f.options=$event.split(/[,，]/)"/></label>
+              <label>排除关键词（逗号分隔）<el-input :model-value="(f.excludeKeywords||[]).join(',')" @update:model-value="f.excludeKeywords=$event.split(/[,，]/).filter(Boolean)"/></label>
+              <label>文档区域<el-input v-model="f.section"/></label>
+              <label>候选选择策略<el-input v-model="f.selectionStrategy"/></label>
+              <label>依赖分组（同组共同提取）<el-input v-model="f.group"/></label>
               <el-checkbox v-model="f.required">必填字段</el-checkbox>
             </div>
           </div>
           <div class="actions"><el-button @click="schema={formKey:'blood_count',name:'血常规采集表',fields:sampleFields()}">加载示例</el-button><el-button type="primary" :loading="busy" @click="publish">发布表单版本 →</el-button></div>
+        </section>
+        <section class="panel">
+          <h2>AI Form Copilot</h2><p>多轮对话生成配置建议。确认差异后仅更新草稿，不直接发布。Mock 模式仅演示流程。</p>
+          <div v-for="(m,i) in copilotHistory" :key="i" class="evidence"><small>{{m.role==='user'?'你':'AI 助手'}}</small>{{m.content}}</div>
+          <el-input type="textarea" :rows="3" v-model="copilotInput" placeholder="例如：区分血肌酐与尿肌酐，缺失时待审核"/>
+          <div class="actions"><el-button type="primary" :loading="busy" :disabled="!!proposal" @click="sendCopilot">生成建议</el-button><el-button :loading="busy" @click="previewPrompt">预览动态 Prompt</el-button></div>
+          <div v-if="proposal" class="field-card"><h2>待确认配置变更</h2>
+            <div v-for="d in diff" :key="d.path" class="evidence"><strong>{{d.path}}</strong><p>原：{{d.before}}</p><p>新：{{d.after}}</p></div>
+            <div class="actions"><el-button :loading="busy" @click="rejectProposal">拒绝</el-button><el-button type="primary" :loading="busy" @click="applyProposal">确认应用到草稿</el-button></div>
+          </div>
+          <pre v-if="promptPreview" class="prompt-preview">{{promptPreview}}</pre>
         </section>
         <section class="panel"><h2>已发布表单</h2><el-select v-model="selectedId" placeholder="选择历史版本"><el-option v-for="f in forms" :key="f.id" :label="f.schema.name+' · V'+f.version" :value="f.id"/></el-select><div class="actions"><el-button :disabled="!chosenForm" @click="editSelected">复制为新版本</el-button><el-button :disabled="!chosenForm" @click="step='extract'">使用该版本</el-button></div></section>
       </template>
@@ -157,7 +239,7 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
         <section v-if="!task" class="panel"><h2>暂无审核任务</h2><el-button @click="step='extract'">开始采集</el-button></section>
         <template v-else>
           <section class="panel compact"><div class="section-title"><div><h2>{{activeForm?.schema.name}} · V{{activeForm?.version}}</h2><p>{{task.id}} · {{task.result?.mode||'任务'}}</p></div><span class="pill">{{statuses[task.status]||task.status}}</span></div>
-          <p v-if="task.result?.error" class="warn">{{task.result.error}}</p><el-button v-if="task.status==='RUNNING'" :loading="busy" @click="run(()=>openTask(task!.id))">刷新任务</el-button><el-button v-if="task.status==='FAILED'" @click="step='extract'">创建新任务重试</el-button></section>
+          <p v-if="task.result?.metrics">耗时 {{task.result.metrics.durationMs}} ms · OCR 缓存 {{task.result.metrics.ocrCacheHit?'命中':'未命中'}} · {{task.result.metrics.promptVersion}}</p><p v-if="task.result?.error" class="warn">{{task.result.error}}</p><el-button v-if="['PENDING','RUNNING'].includes(task.status)" :loading="busy" @click="run(()=>openTask(task!.id))">刷新任务</el-button><el-button v-if="task.status==='FAILED'" @click="step='extract'">创建新任务重试</el-button></section>
           <div v-if="task.result?.draft" class="review-grid">
             <section class="panel"><h2>原始文档及 OCR 证据</h2><img v-if="task.input.imageDataUri.startsWith('data:image/')" :src="task.input.imageDataUri" class="preview" alt="原始文档">
               <a v-if="task.input.imageDataUri.startsWith('data:application/pdf')" :href="task.input.imageDataUri" :download="task.input.filename||'document.pdf'">下载原始 PDF 核对</a>
@@ -167,6 +249,8 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
             <section class="panel"><h2>结构化字段审核</h2>
               <div v-for="f in visibleFields" :key="f.code" class="review-field">
                 <div class="field-head"><strong>{{f.label}} <b v-if="f.required">*</b></strong><el-button size="small" @click="evidenceFor(f.code)">定位证据</el-button></div>
+                <el-button v-if="task.status==='REVIEW' && task.result?.mode==='live' && task.input.imageDataUri.startsWith('data:image/')" size="small" :loading="busy" @click="inspectVision(f.code)">GLM 视觉复核（原图）</el-button>
+                <div v-if="visionSuggestions[f.code]" class="evidence"><small>视觉建议（未自动回填）</small>{{visionSuggestions[f.code].status}} · {{visionSuggestions[f.code].rawValue??'未确认'}} {{visionSuggestions[f.code].rawUnit||''}}<div>{{visionSuggestions[f.code].quote}}</div></div>
                 <p class="raw">AI 原值：{{task.result.draft?.[f.code]?.rawValue??'未提取'}} {{task.result.draft?.[f.code]?.rawUnit||''}} · 目标单位 {{f.unit||'无'}}</p>
                 <div v-if="task.result.draft?.[f.code]?.issues?.length" class="warn">{{task.result?.draft?.[f.code]?.issues.join(' / ')}}</div>
                 <el-select v-if="f.type==='enum'" v-model="values[f.code]" clearable :disabled="task.status!=='REVIEW'"><el-option v-for="o in f.options" :key="o" :label="o" :value="o"/></el-select>
@@ -188,5 +272,5 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
   </div>
 </template>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#172c3b;font-family:system-ui,-apple-system,sans-serif;font-size:14px}.shell{display:flex;min-height:100vh}.sidebar{width:220px;flex-shrink:0;background:#15323a;color:#dce9eb;padding:25px 18px;display:flex;flex-direction:column;gap:14px}.logo{font-size:23px;font-weight:800;color:#7ee0c5;white-space:nowrap}.logo span{color:#fff;font-size:20px}.sidebar small{font-size:10px;letter-spacing:1px;color:#a3b9c0}.sidebar nav{display:grid;gap:8px;margin-top:26px}.sidebar button{border:0;text-align:left;padding:13px;background:transparent;color:inherit;border-radius:6px;cursor:pointer;font-size:14px}.sidebar button.active{background:#286354;color:#fff}.side-bottom{margin-top:auto;font-size:12px;line-height:1.9}main{padding:28px;max-width:1300px;width:100%;min-width:0}header,.section-title,.field-head,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}header{margin-bottom:22px}.eyebrow{font-size:12px;color:#71838c}h1{font-size:29px;margin:5px 0}h2{font-size:17px;margin:0 0 8px}p{color:#637883;font-size:13px;line-height:1.6;margin:5px 0 14px}.pill{border:1px solid #c7d8d7;padding:6px 11px;border-radius:20px;color:#31645d;font-size:12px;white-space:nowrap}.panel{background:white;border:1px solid #dce5e9;border-radius:9px;padding:20px;margin-bottom:16px;min-width:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}.field-card{border:1px solid #e0e7eb;border-radius:7px;padding:14px;margin:12px 0}.field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}label{display:grid;gap:5px;font-size:12px;color:#536975}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.chips span{background:#e8f4f0;color:#356e5f;padding:5px 9px;border-radius:5px}.source{margin-top:18px}.drop{padding:22px;border:1px dashed #a5b9c2;border-radius:7px}.preview{display:block;max-width:100%;max-height:420px;margin:12px auto;object-fit:contain}.review-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.evidence{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e2e8ec;padding:10px;margin:8px 0;border-radius:6px;line-height:1.7}.evidence small{display:block;color:#6b7d88}.evidence.highlight{background:#fff4cb;border-color:#d6a52f}.review-field{padding:12px 0;border-bottom:1px solid #e4e9ec;display:grid;gap:8px}.raw{margin:0}.warn{color:#9e4b10;background:#fff0e0;padding:7px;border-radius:4px;overflow-wrap:anywhere}.message{margin-bottom:12px}b{color:#a45a2b}.el-select{width:100%}@media(max-width:900px){.sidebar{width:160px}.logo span{font-size:15px}.field-grid{grid-template-columns:1fr 1fr}.review-grid{grid-template-columns:1fr}}@media(max-width:600px){.shell{display:block}.sidebar{width:100%;padding:12px}.sidebar nav{display:flex;flex-wrap:wrap;margin:0}.side-bottom{display:none}main{padding:14px}.two,.field-grid{grid-template-columns:1fr}.section-title{flex-wrap:wrap}.pill{white-space:normal}}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#172c3b;font-family:system-ui,-apple-system,sans-serif;font-size:14px}.shell{display:flex;min-height:100vh}.sidebar{width:220px;flex-shrink:0;background:#15323a;color:#dce9eb;padding:25px 18px;display:flex;flex-direction:column;gap:14px}.logo{font-size:23px;font-weight:800;color:#7ee0c5;white-space:nowrap}.logo span{color:#fff;font-size:20px}.sidebar small{font-size:10px;letter-spacing:1px;color:#a3b9c0}.sidebar nav{display:grid;gap:8px;margin-top:26px}.sidebar button{border:0;text-align:left;padding:13px;background:transparent;color:inherit;border-radius:6px;cursor:pointer;font-size:14px}.sidebar button.active{background:#286354;color:#fff}.side-bottom{margin-top:auto;font-size:12px;line-height:1.9}main{padding:28px;max-width:1300px;width:100%;min-width:0}header,.section-title,.field-head,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}header{margin-bottom:22px}.eyebrow{font-size:12px;color:#71838c}h1{font-size:29px;margin:5px 0}h2{font-size:17px;margin:0 0 8px}p{color:#637883;font-size:13px;line-height:1.6;margin:5px 0 14px}.pill{border:1px solid #c7d8d7;padding:6px 11px;border-radius:20px;color:#31645d;font-size:12px;white-space:nowrap}.panel{background:white;border:1px solid #dce5e9;border-radius:9px;padding:20px;margin-bottom:16px;min-width:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}.field-card{border:1px solid #e0e7eb;border-radius:7px;padding:14px;margin:12px 0}.field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}label{display:grid;gap:5px;font-size:12px;color:#536975}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.chips span{background:#e8f4f0;color:#356e5f;padding:5px 9px;border-radius:5px}.source{margin-top:18px}.drop{padding:22px;border:1px dashed #a5b9c2;border-radius:7px}.preview{display:block;max-width:100%;max-height:420px;margin:12px auto;object-fit:contain}.review-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.evidence{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e2e8ec;padding:10px;margin:8px 0;border-radius:6px;line-height:1.7}.evidence small{display:block;color:#6b7d88}.evidence.highlight{background:#fff4cb;border-color:#d6a52f}.review-field{padding:12px 0;border-bottom:1px solid #e4e9ec;display:grid;gap:8px}.raw{margin:0}.warn{color:#9e4b10;background:#fff0e0;padding:7px;border-radius:4px;overflow-wrap:anywhere}.message{margin-bottom:12px}.prompt-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#f4f6f8;padding:12px;font-size:12px}b{color:#a45a2b}.el-select{width:100%}@media(max-width:900px){.sidebar{width:160px}.logo span{font-size:15px}.field-grid{grid-template-columns:1fr 1fr}.review-grid{grid-template-columns:1fr}}@media(max-width:600px){.shell{display:block}.sidebar{width:100%;padding:12px}.sidebar nav{display:flex;flex-wrap:wrap;margin:0}.side-bottom{display:none}main{padding:14px}.two,.field-grid{grid-template-columns:1fr}.section-title{flex-wrap:wrap}.pill{white-space:normal}}
 </style>

@@ -4,23 +4,26 @@ from .compiler import compile_form, messages_for
 from .document import mock_extract
 from .gateway import GlmGateway
 from .validation import validate_draft
+from .planner import extract_groups
 
 class State(TypedDict, total=False):
     fields: list
+    domain: str
+    extraction_rules: str
     blocks: list
     artifact: dict
     result: dict
     draft: dict
 
 def compile_node(state):
-    return {"artifact": compile_form(state["fields"])}
+    return {"artifact": compile_form(state["fields"],state.get("domain",""),state.get("extraction_rules",""))}
 
 def extract_node(state):
     gateway = GlmGateway()
     if gateway.mode == "mock":
         result = mock_extract(state["fields"], state["blocks"])
     elif gateway.mode == "live":
-        result = gateway.extract(messages_for(state["artifact"], state["blocks"]))
+        result = extract_groups(state["artifact"], state["blocks"])
     else:
         raise ValueError("Invalid GLM_MODE")
     return {"result": result}

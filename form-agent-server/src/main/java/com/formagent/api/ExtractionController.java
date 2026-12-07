@@ -17,9 +17,11 @@ public class ExtractionController {
     private final HttpClient client = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10)).build();
     private final URI endpoint;
+    private final String baseUrl;
 
     public ExtractionController(@Value("${ai.base-url}") String baseUrl) {
-        endpoint = URI.create(baseUrl.replaceAll("/+$", "") + "/v1/extract");
+        this.baseUrl = baseUrl.replaceAll("/+$", "");
+        endpoint = URI.create(this.baseUrl + "/v1/extract");
     }
 
     @GetMapping("/health")
@@ -29,12 +31,21 @@ public class ExtractionController {
 
     @PostMapping(value="/extract", consumes=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> extract(@RequestBody String body) {
+        return post(endpoint, body);
+    }
+
+    public ResponseEntity<String> internal(String route, String body) {
+        if (!java.util.Set.of("/v1/copilot", "/v1/prompt/preview", "/v1/vision/review").contains(route)) throw new IllegalArgumentException("Unknown internal route");
+        return post(URI.create(baseUrl + route), body);
+    }
+
+    private ResponseEntity<String> post(URI target, String body) {
         if (body.length() > 15_000_000) {
             return ResponseEntity.status(413).body("{\"detail\":\"Request too large\"}");
         }
         try {
-            var request = HttpRequest.newBuilder(endpoint)
-                .timeout(Duration.ofSeconds(270))
+            var request = HttpRequest.newBuilder(target)
+                .timeout(Duration.ofSeconds(900))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());

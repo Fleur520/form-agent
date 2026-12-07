@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:formagent;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  sql:
+    init:
+      mode: never
+ai:
+  base-url: http://localhost:8000

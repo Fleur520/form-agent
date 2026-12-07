@@ -14,8 +14,9 @@ app = FastAPI(title="FormAgent AI", version="0.1.0")
 class FieldConfig(BaseModel):
     code: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
     label: str = Field(min_length=1, max_length=200)
-    type: Literal["string", "decimal", "integer"] = "string"
+    type: Literal["string", "decimal", "integer", "date", "enum"] = "string"
     aliases: list[str] = Field(default_factory=list, max_length=30)
+    options: list[str] = Field(default_factory=list, max_length=100)
     description: str = Field(default="", max_length=1000)
     unit: str | None = Field(default=None, max_length=100)
     required: bool = False
@@ -36,8 +37,8 @@ def extract(request: ExtractionRequest):
             if request.document_text.strip():
                 raise ValueError("Provide either text or image, not both")
             header, sep, encoded = request.image_data_uri.partition(",")
-            if not sep or header not in ("data:image/png;base64", "data:image/jpeg;base64"):
-                raise ValueError("Only PNG/JPEG data URI supported")
+            if not sep or header not in ("data:image/png;base64", "data:image/jpeg;base64", "data:application/pdf;base64"):
+                raise ValueError("Only PNG/JPEG/PDF data URI supported")
             try:
                 data = base64.b64decode(encoded, validate=True)
             except binascii.Error as exc:
@@ -48,6 +49,8 @@ def extract(request: ExtractionRequest):
                 raise ValueError("Invalid PNG signature")
             if header.startswith("data:image/jpeg") and not data.startswith(b"\xff\xd8\xff"):
                 raise ValueError("Invalid JPEG signature")
+            if header.startswith("data:application/pdf") and not data.startswith(b"%PDF-"):
+                raise ValueError("Invalid PDF signature")
             if GlmGateway().mode != "live":
                 raise ValueError("Image OCR requires live mode; use demo text in mock mode")
             blocks = from_glm_ocr(GlmGateway().ocr(request.image_data_uri))

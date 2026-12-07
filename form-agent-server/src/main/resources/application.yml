@@ -4,3 +4,13 @@ server:
     include-message: never
 ai:
   base-url: ${AI_BASE_URL:http://localhost:8000}
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/form_agent}
+    username: ${DB_USER:form_agent}
+    password: ${DB_PASSWORD:local-dev-only-change-me}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:workflow-schema.sql

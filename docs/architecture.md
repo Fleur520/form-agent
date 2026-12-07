@@ -24,3 +24,6 @@ flowchart TD
 5. 一期目标 PostgreSQL 版本与 JSONB、任务表 lease/fencing、幂等键、LangGraph PostgreSQL checkpoint、文件哈希缓存。当前演示同步执行且无正式入库。
 6. 生产前完成租户授权、认证、上传检测、审计、限流、成本配额、数据保留策略、敏感字段脱敏、可靠任务恢复。
 7. 模型 API 通过标准 API 计费；Coding Plan 用于允许的编程工具，不作为应用额度。
+
+## v0.2 主流程
+业务持久化已接入 JDBC；Java 使用 PostgreSQL 保存表单发布版本、提取任务和审核结果。旧的初始化说明仅代表 v0.1，当前范围和接口以 [main-flow.md](main-flow.md) 为准。

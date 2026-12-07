@@ -31,7 +31,12 @@ services:
     build: ./form-agent-server
     environment:
       AI_BASE_URL: http://ai:8000
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-form_agent}
+      DB_USER: ${POSTGRES_USER:-form_agent}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only-change-me}
     depends_on:
+      postgres:
+        condition: service_healthy
       ai:
         condition: service_healthy
     ports:

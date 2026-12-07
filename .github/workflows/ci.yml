@@ -1,0 +1,66 @@
+name: FormAgent CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r form-agent-ai/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: form-agent-ai
+      - run: python evals/regression.py
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B test
+        working-directory: form-agent-server
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        working-directory: form-agent-web
+      - run: npm run build
+        working-directory: form-agent-web
+  integration:
+    needs: [python, java, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GLM_MODE: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: docker compose up -d --build
+      - name: Wait for backend
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8081/api/health >/dev/null && curl -fsS http://localhost:8080/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: python scripts/smoke-test.py --confirm-mock
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import MedicalWorkspace from './MedicalWorkspace.vue'
-type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[];excludeKeywords?:string[];section?:string;selectionStrategy?:string;group?:string;children?:Field[]}
+type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[];excludeKeywords?:string[];section?:string;selectionStrategy?:string;group?:string;children?:Field[];medicalConcept?:string;medicalValue?:string}
 type FormSchema = {formKey:string; name:string; fields:Field[];domain?:string;extractionRules?:string}
 type FormVersion = {id:string; version:number; schema:FormSchema; createdAt:string}
 type Evidence = {id:string; page:number|null; text:string; bbox:number[]|null}
@@ -100,7 +100,7 @@ const diff = computed(()=>{
   for(const code of new Set([...old.keys(),...next.keys()])){
     const a=old.get(code),b=next.get(code)
     if(!a||!b){changes.push({path:code,before:a?JSON.stringify(a):'（新增）',after:b?JSON.stringify(b):'（删除）'});continue}
-    for(const key of ['label','type','aliases','description','unit','required','options','excludeKeywords','section','selectionStrategy','group','children'] as const){
+    for(const key of ['label','type','aliases','description','unit','required','options','excludeKeywords','section','selectionStrategy','group','children','medicalConcept','medicalValue'] as const){
       const x=a[key]??'',y=b[key]??''
       if(JSON.stringify(x)!==JSON.stringify(y))changes.push({path:code+'.'+key,before:JSON.stringify(x),after:JSON.stringify(y)})
     }
@@ -236,7 +236,7 @@ function navigate(id:typeof step.value){if(id!=='review'){eventSource?.close();e
               <label v-if="f.type==='enum'">选项（逗号分隔）<el-input :model-value="f.options.join(',')" @update:model-value="f.options=$event.split(/[,，]/)"/></label>
               <label>排除关键词（逗号分隔）<el-input :model-value="(f.excludeKeywords||[]).join(',')" @update:model-value="f.excludeKeywords=$event.split(/[,，]/).filter(Boolean)"/></label>
               <label>文档区域<el-input v-model="f.section"/></label>
-              <label>候选选择策略<el-input v-model="f.selectionStrategy"/></label>
+              <label>候选选择策略<el-input v-model="f.selectionStrategy"/></label><label v-if="schema.domain==='medical'">医学概念编码<el-input v-model="f.medicalConcept" placeholder="CREATININE_SERUM"/></label><label v-if="schema.domain==='medical'">CRF 映射值<el-select v-model="f.medicalValue"><el-option label="标准数值（仅等值）" value="quantity"/><el-option label="原始值（保留比较符）" value="raw"/><el-option label="比较符" value="comparator"/><el-option label="单位" value="unit"/><el-option label="定性值" value="qualitative"/></el-select></label>
               <label>依赖分组（同组共同提取）<el-input v-model="f.group"/></label>
               <el-checkbox v-model="f.required">必填字段</el-checkbox>
             </div>

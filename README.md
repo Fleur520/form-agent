@@ -1,4 +1,4 @@
-# FormAgent V1.1 Medical Core RC
+# FormAgent V1.2 Medical Core RC
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
@@ -31,3 +31,6 @@ Release candidate, not production-ready. Shared-database tenant isolation, indiv
 
 ## Medical Core P0 increment
 See [medical scope and limitations](docs/v1.1-medical.md). Medical workspace accepts only synthetic data; default cloud access is disabled. Mock medical smoke: `python scripts/medical-smoke.py` after local mock startup.
+
+## Medical P0 integration
+[Visit and CRF mapping, batch collection and research Excel export](docs/v1.2-medical-p0.md). The synthetic-only end-to-end check is `python scripts/medical-crf-smoke.py` in local mock mode. No real patient data or production use.

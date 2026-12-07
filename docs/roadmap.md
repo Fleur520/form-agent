@@ -17,3 +17,6 @@
 
 ## V1.0 RC
 Incremental development scope and remaining formal release gates: [v1.0.md](v1.0.md).
+
+## V1.2 Medical P0 integration (RC)
+See [scope, demo and remaining P0](v1.2-medical-p0.md). Includes visit-based mapping from approved reports to published CRFs, batch collection and project-level research export. Real-model and medical privacy release gates remain open.

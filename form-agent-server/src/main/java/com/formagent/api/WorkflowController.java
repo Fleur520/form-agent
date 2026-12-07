@@ -80,6 +80,10 @@ public class WorkflowController {
             n.put("section", optionalText(field, "section", 200));
             n.put("selectionStrategy", optionalText(field, "selectionStrategy", 100));
             n.put("group", optionalText(field, "group", 100));
+            n.put("medicalConcept", optionalText(field,"medicalConcept",100));
+            String mv=optionalText(field,"medicalValue",30);
+            if(!Set.of("","quantity","comparator","unit","raw","qualitative").contains(mv))throw bad("Invalid medicalValue");
+            n.put("medicalValue",mv);
             if (type.equals("enum") && n.path("options").isEmpty()) throw bad("Enum options required");
             if (type.equals("table")) {
                 JsonNode children=field.path("children");

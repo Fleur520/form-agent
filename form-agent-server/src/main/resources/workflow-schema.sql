@@ -102,3 +102,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_medical_approved_report ON medical_report(
 CREATE INDEX IF NOT EXISTS idx_medical_subject_timeline ON medical_report(subject_id,observed_at);
 
 ALTER TABLE medical_report ADD COLUMN IF NOT EXISTS source_blob_sha varchar(64) REFERENCES document_blob(sha256);
+
+-- Medical P0.2: explicit visits, immutable CRF materializations and durable batch queue.
+CREATE TABLE IF NOT EXISTS medical_visit (
+ id uuid PRIMARY KEY, subject_id uuid NOT NULL REFERENCES medical_subject(id),
+ code varchar(64) NOT NULL, anchor_at timestamp NOT NULL,
+ UNIQUE(subject_id,code)
+);
+CREATE TABLE IF NOT EXISTS medical_crf (
+ id uuid PRIMARY KEY, visit_id uuid NOT NULL REFERENCES medical_visit(id),
+ form_version_id uuid NOT NULL REFERENCES form_version(id),
+ snapshot jsonb NOT NULL, status varchar(16) NOT NULL CHECK(status IN ('REVIEW','APPROVED')),
+ created_at timestamptz NOT NULL DEFAULT now(), approved_at timestamptz,
+ UNIQUE(visit_id,form_version_id)
+);
+CREATE TABLE IF NOT EXISTS medical_batch (
+ id uuid PRIMARY KEY, subject_id uuid NOT NULL REFERENCES medical_subject(id),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS medical_batch_item (
+ id uuid PRIMARY KEY, batch_id uuid NOT NULL REFERENCES medical_batch(id),
+ source_json jsonb NOT NULL, status varchar(16) NOT NULL CHECK(status IN ('PENDING','RUNNING','DONE','FAILED')),
+ report_id uuid REFERENCES medical_report(id), lease_until timestamptz, fence bigint NOT NULL DEFAULT 0,
+ error varchar(200), created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_med_batch_queue ON medical_batch_item(status,created_at);
+
+ALTER TABLE medical_batch_item ADD COLUMN IF NOT EXISTS ordinal integer NOT NULL DEFAULT 0;

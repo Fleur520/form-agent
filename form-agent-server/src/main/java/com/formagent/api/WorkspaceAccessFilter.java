@@ -31,7 +31,7 @@ public class WorkspaceAccessFilter extends OncePerRequestFilter {
         if(path.equals("/api/health"))return true;
         if(path.startsWith("/api/admin"))return false;
         if(path.startsWith("/api/medical")){
-            if(method.equals("GET"))return !role.equals("designer")||path.equals("/api/medical/projects");
+            if(method.equals("GET"))return !role.equals("designer")||path.equals("/api/medical/projects")||path.equals("/api/medical/dictionary");
             if(path.endsWith("/approve"))return role.equals("reviewer");
             return role.equals("collector");
         }

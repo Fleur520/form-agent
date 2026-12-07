@@ -32,6 +32,8 @@ class FieldConfig(BaseModel):
     section: str = Field(default="",max_length=200)
     selectionStrategy: str = Field(default="",max_length=100)
     group: str = Field(default="",max_length=100)
+    medicalConcept: str = Field(default="",max_length=100)
+    medicalValue: Literal["","quantity","comparator","unit","raw","qualitative"] = ""
     children: list["FieldConfig"] = Field(default_factory=list,max_length=12)
 
 class ExtractionRequest(BaseModel):

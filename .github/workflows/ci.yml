@@ -61,6 +61,7 @@ jobs:
           exit 1
       - run: python scripts/smoke-test.py --confirm-mock
       - run: python scripts/medical-smoke.py
+      - run: python scripts/medical-crf-smoke.py
       - name: Verify actual HTTP authorization
         env:
           FORMAGENT_AUTH_ENABLED: 'true'

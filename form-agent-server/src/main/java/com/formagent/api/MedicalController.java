@@ -20,7 +20,8 @@ public class MedicalController {
     private final ExtractionController ai;
     private final MedicalAccess access;
     private final MedicalPolicyController policy;
-    public MedicalController(JdbcTemplate db,ObjectMapper mapper,ExtractionController ai,MedicalAccess access,MedicalPolicyController policy){this.db=db;this.mapper=mapper;this.ai=ai;this.access=access;this.policy=policy;}
+    private final DocumentStorage storage;
+    public MedicalController(JdbcTemplate db,ObjectMapper mapper,ExtractionController ai,MedicalAccess access,MedicalPolicyController policy,DocumentStorage storage){this.db=db;this.mapper=mapper;this.ai=ai;this.access=access;this.policy=policy;this.storage=storage;}
     private ResponseStatusException err(HttpStatus status,String message){return new ResponseStatusException(status,message);}
     private String code(JsonNode body,String key){
         String value=body.path(key).asText("");
@@ -88,7 +89,7 @@ public class MedicalController {
         if(reportCode!=null&&reportCode.length()>128)reportCode=null;
         if(observed!=null&&observed.length()>80)observed=null;
         UUID id=UUID.randomUUID();
-        db.update("INSERT INTO document_blob(sha256,content) VALUES(?,?) ON CONFLICT DO NOTHING",hash,image.isBlank()?text:image);
+        storage.store(image.isBlank()?text:image);
         db.update("INSERT INTO medical_report(id,subject_id,report_code,observed_at,source_hash,source_blob_sha,status,analysis_json) VALUES(?,?,?,?,?,?,'REVIEW',CAST(? AS jsonb)) ON CONFLICT(subject_id,source_hash) DO NOTHING",id,subjectId,reportCode,observed,hash,hash,result.toString());
         UUID stored=(UUID)one(db.queryForList("SELECT id FROM medical_report WHERE subject_id=? AND source_hash=?",subjectId,hash)).get("id");
         return report(stored);
@@ -103,8 +104,10 @@ public class MedicalController {
     }
     @GetMapping("/reports/{id}/source")
     public Map<String,Object> source(@PathVariable UUID id){
-        var rows=db.queryForList("SELECT b.content FROM medical_report r JOIN document_blob b ON b.sha256=r.source_blob_sha WHERE r.id=?",id);
-        String content=one(rows).get("content").toString();
+        var rows=db.queryForList("SELECT source_blob_sha FROM medical_report WHERE id=?",id);
+        Object sourceHash=one(rows).get("source_blob_sha");
+        if(sourceHash==null)throw err(HttpStatus.NOT_FOUND,"Source not available");
+        String content=storage.read(sourceHash.toString());
         return Map.of("type",content.startsWith("data:")?"file":"text","content",content);
     }
     @PostMapping("/reports/{id}/approve")

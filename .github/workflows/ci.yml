@@ -45,7 +45,7 @@ jobs:
   integration:
     needs: [python, java, web]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       GLM_MODE: mock
     steps:
@@ -91,6 +91,7 @@ jobs:
           python scripts/medical-access-smoke.py
           python scripts/medical-policy-smoke.py
           python scripts/medical-governance-regression.py
+          python scripts/storage-smoke.py
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()

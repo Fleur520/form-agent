@@ -19,11 +19,13 @@ public class WorkflowController {
     private final JdbcTemplate db;
     private final ObjectMapper mapper;
     private final ExtractionController ai;
+    private final DocumentStorage storage;
 
-    public WorkflowController(JdbcTemplate db, ObjectMapper mapper, ExtractionController ai) {
+    public WorkflowController(JdbcTemplate db, ObjectMapper mapper, ExtractionController ai, DocumentStorage storage) {
         this.db = db;
         this.mapper = mapper;
         this.ai = ai;
+        this.storage=storage;
     }
 
     private static ResponseStatusException bad(String message) {
@@ -174,20 +176,11 @@ public class WorkflowController {
         }
         return task(id);
     }
-    private String storeDocument(String content) {
-        // Content-addressed source storage; hash includes the MIME prefix.
-        String hash;
-        try {
-            hash=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                .digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch(java.security.NoSuchAlgorithmException ex){throw new IllegalStateException(ex);}
-        db.update("INSERT INTO document_blob(sha256,content) VALUES(?,?) ON CONFLICT DO NOTHING",hash,content);
-        return hash;
-    }
+    private String storeDocument(String content) {return storage.store(content);}
     JsonNode hydrateInput(JsonNode stored) {
         if(!stored.path("documentHash").isTextual())return stored;
         ObjectNode result=(ObjectNode)stored.deepCopy();
-        String content=db.queryForObject("SELECT content FROM document_blob WHERE sha256=?",String.class,stored.path("documentHash").asText());
+        String content=storage.read(stored.path("documentHash").asText());
         result.put("imageDataUri",content);
         return result;
     }

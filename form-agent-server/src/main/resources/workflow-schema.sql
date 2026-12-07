@@ -187,3 +187,10 @@ CREATE TABLE IF NOT EXISTS model_usage_rate (
  updated_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(endpoint,model)
 );
+
+-- V1.6: content address remains stable; legacy inline rows retained until explicitly migrated.
+ALTER TABLE document_blob ADD COLUMN IF NOT EXISTS object_key varchar(200);
+ALTER TABLE document_blob ADD COLUMN IF NOT EXISTS media_type varchar(100);
+ALTER TABLE document_blob ADD COLUMN IF NOT EXISTS byte_size bigint;
+ALTER TABLE document_blob ADD COLUMN IF NOT EXISTS migrated_at timestamptz;
+ALTER TABLE document_blob ALTER COLUMN content DROP NOT NULL;

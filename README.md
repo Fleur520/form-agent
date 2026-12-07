@@ -1,8 +1,11 @@
-# FormAgent V1.5 Medical Readiness RC
+# FormAgent V1.6 Storage Engine RC
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
 ## 架构与设计文档
+
+- [V1.6 MinIO 存储架构与迁移](docs/storage-v1.6.md)
+- [中间件和技术版本清单](docs/middleware-versions.md)
 
 ![FormAgent V1.5 整体技术架构](docs/diagrams/FormAgent-V1.5-architecture.svg)
 

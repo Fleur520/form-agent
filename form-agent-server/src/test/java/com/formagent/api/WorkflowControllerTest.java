@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class WorkflowControllerTest {
     final ObjectMapper mapper = new ObjectMapper();
-    final WorkflowController controller = new WorkflowController(null,mapper,null);
+    final WorkflowController controller = new WorkflowController(null,mapper,null,null);
     final String config = """
         {"formKey":"lab","name":"Lab","fields":[{"code":"wbc","label":"WBC","type":"decimal","required":true,"unit":"10^9/L"}]}
         """;

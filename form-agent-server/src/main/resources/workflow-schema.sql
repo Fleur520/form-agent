@@ -100,3 +100,5 @@ CREATE TABLE IF NOT EXISTS medical_report (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_medical_approved_report ON medical_report(subject_id,report_code) WHERE status='APPROVED';
 CREATE INDEX IF NOT EXISTS idx_medical_subject_timeline ON medical_report(subject_id,observed_at);
+
+ALTER TABLE medical_report ADD COLUMN IF NOT EXISTS source_blob_sha varchar(64) REFERENCES document_blob(sha256);

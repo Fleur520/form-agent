@@ -83,7 +83,8 @@ public class MedicalController {
         if(reportCode!=null&&reportCode.length()>128)reportCode=null;
         if(observed!=null&&observed.length()>80)observed=null;
         UUID id=UUID.randomUUID();
-        db.update("INSERT INTO medical_report(id,subject_id,report_code,observed_at,source_hash,status,analysis_json) VALUES(?,?,?,?,?,'REVIEW',CAST(? AS jsonb)) ON CONFLICT(subject_id,source_hash) DO NOTHING",id,subjectId,reportCode,observed,hash,result.toString());
+        db.update("INSERT INTO document_blob(sha256,content) VALUES(?,?) ON CONFLICT DO NOTHING",hash,image.isBlank()?text:image);
+        db.update("INSERT INTO medical_report(id,subject_id,report_code,observed_at,source_hash,source_blob_sha,status,analysis_json) VALUES(?,?,?,?,?,?,'REVIEW',CAST(? AS jsonb)) ON CONFLICT(subject_id,source_hash) DO NOTHING",id,subjectId,reportCode,observed,hash,hash,result.toString());
         UUID stored=(UUID)one(db.queryForList("SELECT id FROM medical_report WHERE subject_id=? AND source_hash=?",subjectId,hash)).get("id");
         return report(stored);
     }
@@ -94,6 +95,12 @@ public class MedicalController {
         result.put("analysis",json(result.remove("analysis_json")));
         result.put("review",json(result.remove("review_json")));
         return result;
+    }
+    @GetMapping("/reports/{id}/source")
+    public Map<String,Object> source(@PathVariable UUID id){
+        var rows=db.queryForList("SELECT b.content FROM medical_report r JOIN document_blob b ON b.sha256=r.source_blob_sha WHERE r.id=?",id);
+        String content=one(rows).get("content").toString();
+        return Map.of("type",content.startsWith("data:")?"file":"text","content",content);
     }
     @PostMapping("/reports/{id}/approve")
     @Transactional
@@ -130,8 +137,8 @@ public class MedicalController {
         return db.queryForList("SELECT id,report_code,observed_at,status,created_at FROM medical_report WHERE subject_id=? ORDER BY created_at DESC LIMIT 200",id);
     }
     @GetMapping("/subjects/{id}/timeline")
-    public List<Map<String,Object>> timeline(@PathVariable UUID id,@RequestParam(required=false) String concept,@RequestParam(defaultValue="all") String strategy){
-        if(!Set.of("all","latest","first").contains(strategy))throw err(HttpStatus.BAD_REQUEST,"Unsupported time strategy");
+    public List<Map<String,Object>> timeline(@PathVariable UUID id,@RequestParam(required=false) String concept,@RequestParam(defaultValue="all") String strategy,@RequestParam(required=false) String baseline,@RequestParam(defaultValue="7") int windowDays){
+        if(!Set.of("all","latest","first","closest").contains(strategy))throw err(HttpStatus.BAD_REQUEST,"Unsupported time strategy");
         var rows=db.queryForList("SELECT id,report_code,observed_at,analysis_json FROM medical_report WHERE subject_id=? AND status='APPROVED' ORDER BY created_at,id LIMIT 1001",id);
         if(rows.size()>1000)throw err(HttpStatus.CONFLICT,"Timeline exceeds safe query limit; narrower query required");
         List<Map<String,Object>> observations=new ArrayList<>();
@@ -152,6 +159,16 @@ public class MedicalController {
         }
         observations.sort(Comparator.comparing(v->v.get("observedAt").toString()));
         if("all".equals(strategy)||observations.isEmpty())return observations;
+        if("closest".equals(strategy)){
+            if(windowDays<0||windowDays>3650||baseline==null||!baseline.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"))
+                throw err(HttpStatus.BAD_REQUEST,"Exact local baseline and window 0-3650 days required");
+            java.time.LocalDateTime anchor;
+            try{anchor=java.time.LocalDateTime.parse(baseline);}catch(java.time.DateTimeException ex){throw err(HttpStatus.BAD_REQUEST,"Invalid baseline");}
+            java.util.function.ToLongFunction<Map<String,Object>> distance=v->Math.abs(java.time.Duration.between(anchor,java.time.LocalDateTime.parse(v.get("observedAt").toString())).getSeconds());
+            long best=observations.stream().mapToLong(distance).min().orElse(Long.MAX_VALUE);
+            if(best>windowDays*86400L)return List.of();
+            return observations.stream().filter(v->distance.applyAsLong(v)==best).toList();
+        }
         Object target=("latest".equals(strategy)?observations.getLast():observations.getFirst()).get("observedAt");
         // Return ties, never silently choose among same-time measurements.
         return observations.stream().filter(v->target.equals(v.get("observedAt"))).toList();

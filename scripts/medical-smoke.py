@@ -19,8 +19,11 @@ assert r["analysis"]["mode"]=="mock"
 assert r["analysis"]["observations"][0]["normalized"]["value"]=="106.08"
 assert r["analysis"]["observations"][1]["normalized"]["comparator"]==">"
 assert api("/reports",body)["id"]==r["id"]
+assert api("/reports/"+r["id"]+"/source")["content"]==sample
 api("/reports/"+r["id"]+"/approve",{"confirmed":True,"notes":{}})
 assert len(api("/subjects/"+s["id"]+"/timeline?concept=CREATININE_SERUM&strategy=latest"))==1
+assert len(api("/subjects/"+s["id"]+"/timeline?concept=CREATININE_SERUM&strategy=closest&baseline=2026-12-01T08%3A30%3A00&windowDays=1"))==1
+assert api("/subjects/"+s["id"]+"/timeline?concept=CREATININE_SERUM&strategy=closest&baseline=2026-11-01T08%3A30%3A00&windowDays=1")==[]
 wrong=api("/reports",{**body,"documentText":sample.replace("Subject: S01","Subject: S02").replace("R001","R002")})
 api("/reports/"+wrong["id"]+"/approve",{"confirmed":True,"notes":{}},409)
 assert len(api("/subjects/"+s["id"]+"/timeline"))==2

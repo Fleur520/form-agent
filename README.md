@@ -2,6 +2,15 @@
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
+## 架构与设计文档
+
+![FormAgent V1.5 整体技术架构](docs/diagrams/FormAgent-V1.5-architecture.svg)
+
+- [V1.5 整体技术设计（中文）](docs/architecture-v1.5.md)
+- [高清矢量架构图（SVG）](docs/diagrams/FormAgent-V1.5-architecture.svg)
+- [医疗治理及发布验收](docs/v1.5-medical-readiness.md)
+- [历次版本演进](docs/roadmap.md)
+
 ## Upgrade / start
 ```bash
 git pull origin main
@@ -27,7 +36,7 @@ python scripts/smoke-test.py --confirm-mock
 Smoke script assumes auth disabled in local mock mode; it creates synthetic records. Java mvn test; Web npm install && npm run build. Check Actions for actual results.
 
 ## Boundaries
-Release candidate, not production-ready. Shared-database tenant isolation, individual accounts, native LangGraph checkpoint resume, PDF/cropped visual review, durable conversation resume UI, real-model and load evaluation still outstanding. Refer to docs/v1.0.md.
+Release candidate, not production-ready. Named medical accounts and application-layer project ACL, PDF preview and crop review, synthetic regression and mock load tests are implemented. Shared-database RLS, native LangGraph checkpoint resume, real-model accuracy and performance, complex cross-page table extraction, proven medical de-identification and production security remain outstanding. Refer to [current release gates](docs/v1.5-medical-readiness.md).
 
 ## Medical Core P0 increment
 See [medical scope and limitations](docs/v1.1-medical.md). Medical workspace accepts only synthetic data; default cloud access is disabled. Mock medical smoke: `python scripts/medical-smoke.py` after local mock startup.

@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1300" viewBox="0 0 1800 1300">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#65829C"/></marker><marker id="arrowStart" markerWidth="9" markerHeight="9" refX="1" refY="4.5" orient="auto"><path d="M9,0 L0,4.5 L9,9 Z" fill="#65829C"/></marker></defs>
+<rect x="0" y="0" width="1800" height="1300" rx="0" fill="#F4F7FA" stroke="#F4F7FA" stroke-width="0"/>
+<rect x="0" y="0" width="1800" height="108" rx="0" fill="#172D43" stroke="#172D43" stroke-width="0"/>
+<text x="45" y="48" font-family="Noto Sans CJK SC, sans-serif" font-size="38" font-weight="700" fill="#FFFFFF" text-anchor="start">FormAgent Medical</text>
+<text x="47" y="82" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#C9D9E8" text-anchor="start">医疗文档智能结构化与临床科研数据采集平台 · 整体技术架构</text>
+<rect x="1450" y="23" width="305" height="61" rx="9" fill="#28445F" stroke="#476785" stroke-width="1.5"/>
+<text x="1602" y="48" font-family="Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#FFFFFF" text-anchor="middle">V1.5 Readiness RC</text>
+<text x="1602" y="71" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#D0DFED" text-anchor="middle">合成数据开发环境</text>
+<rect x="90" y="126" width="1200" height="62" rx="12" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.5"/>
+<text x="114" y="163" font-family="Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#254C74" text-anchor="start">使用角色</text>
+<text x="360" y="163" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="500" fill="#32465B" text-anchor="middle">科研人员 / 表单设计员</text>
+<text x="640" y="163" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="500" fill="#32465B" text-anchor="middle">医疗数据采集员</text>
+<text x="885" y="163" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="500" fill="#32465B" text-anchor="middle">审核员 / 查看员</text>
+<text x="1155" y="163" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="500" fill="#32465B" text-anchor="middle">平台管理员</text>
+<path d="M690 188 V220" fill="none" stroke="#65829C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"  marker-end="url(#arrow)" />
+<text x="708" y="210" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#60758B" text-anchor="start">HTTP / 浏览器</text>
+<rect x="64" y="208" width="1250" height="870" rx="20" fill="none" stroke="#A8BDCF" stroke-width="1.6" stroke-dasharray="8 6"/>
+<rect x="90" y="224" width="1200" height="111" rx="15" fill="#EAF2F9" stroke="#32618F" stroke-width="1.5"/>
+<rect x="90" y="224" width="7" height="111" rx="3" fill="#32618F" stroke="#32618F" stroke-width="0"/>
+<text x="114" y="255" font-family="Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#32618F" text-anchor="start">01  前端交互层</text>
+<text x="1270" y="254" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">Vue 3 · TypeScript · Element Plus · Nginx</text>
+<rect x="108" y="273" width="185" height="45" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="200.5" y="302.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">动态表单 / Copilot</text>
+<rect x="303" y="273" width="185" height="45" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="395.5" y="302.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">文档采集</text>
+<rect x="498" y="273" width="185" height="45" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="590.5" y="302.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">原文审核</text>
+<rect x="693" y="273" width="185" height="45" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="785.5" y="302.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">数据中心</text>
+<rect x="888" y="273" width="185" height="45" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="980.5" y="302.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">医疗采集</text>
+<rect x="1083" y="273" width="185" height="45" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="1175.5" y="302.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">医疗治理</text>
+<path d="M690 335 V369" fill="none" stroke="#65829C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"  marker-end="url(#arrow)" />
+<text x="710" y="356" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#60758B" text-anchor="start">REST API / SSE（通用）</text>
+<rect x="90" y="370" width="1200" height="214" rx="15" fill="#EAF2F9" stroke="#32618F" stroke-width="1.5"/>
+<rect x="90" y="370" width="7" height="214" rx="3" fill="#32618F" stroke="#32618F" stroke-width="0"/>
+<text x="114" y="401" font-family="Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#32618F" text-anchor="start">02  Java 业务服务</text>
+<text x="1270" y="400" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">Spring Boot · Java 21 · JdbcTemplate</text>
+<rect x="108" y="420" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="249.5" y="453.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">表单版本与草稿</text>
+<text x="249.5" y="478.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">Schema / CRF 配置</text>
+<rect x="401" y="420" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="542.5" y="453.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">科研项目与受试者</text>
+<text x="542.5" y="478.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">中心 / 访视 / 时间轴</text>
+<rect x="694" y="420" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="835.5" y="453.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">医疗报告与 CRF</text>
+<text x="835.5" y="478.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">映射 / 审核 / 溯源</text>
+<rect x="987" y="420" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="1128.5" y="453.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">权限与数据治理</text>
+<text x="1128.5" y="478.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">项目 ACL / 云端授权</text>
+<rect x="108" y="498" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="249.5" y="531.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">异步任务与批量采集</text>
+<text x="249.5" y="556.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">PG Queue · SKIP LOCKED</text>
+<rect x="401" y="498" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="542.5" y="531.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">执行一致性</text>
+<text x="542.5" y="556.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">幂等 / Lease / Fencing</text>
+<rect x="694" y="498" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="835.5" y="531.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">科研数据交付</text>
+<text x="835.5" y="556.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">Excel 横表 / 长表 / 字典</text>
+<rect x="987" y="498" width="283" height="66" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="1128.5" y="531.0" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">运行监控</text>
+<text x="1128.5" y="556.0" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">审计 / Token / 费用估算</text>
+<path d="M690 584 V620" fill="none" stroke="#65829C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"  marker-end="url(#arrow)" />
+<text x="710" y="606" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#60758B" text-anchor="start">内部 HTTP · 提取 / 复核 / 配置</text>
+<rect x="90" y="621" width="1200" height="245" rx="15" fill="#E8F5F1" stroke="#287D73" stroke-width="1.5"/>
+<rect x="90" y="621" width="7" height="245" rx="3" fill="#287D73" stroke="#287D73" stroke-width="0"/>
+<text x="114" y="652" font-family="Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#287D73" text-anchor="start">03  Python AI 服务</text>
+<text x="1270" y="651" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">FastAPI · 医疗引擎 · 通用 LangGraph</text>
+<rect x="108" y="668" width="570" height="143" rx="10" fill="#FFFFFF" stroke="#B8DCD4" stroke-width="1.5"/>
+<text x="126" y="696" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#287D73" text-anchor="start">通用文档结构化</text>
+<text x="655" y="696" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#287D73" text-anchor="end">LangGraph</text>
+<rect x="120" y="710" width="174" height="65" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="207.0" y="742.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">Prompt 编译</text>
+<text x="207.0" y="767.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">JSON Schema</text>
+<rect x="302" y="710" width="174" height="65" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="389.0" y="742.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">分组提取</text>
+<text x="389.0" y="767.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">模型并发</text>
+<rect x="484" y="710" width="174" height="65" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="571.0" y="742.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">格式与证据校验</text>
+<text x="571.0" y="767.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">结构化草稿</text>
+<text x="126" y="798" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#4D6A66" text-anchor="start">AI Copilot：对话生成配置建议，人工确认</text>
+<rect x="690" y="668" width="582" height="143" rx="10" fill="#FFFFFF" stroke="#B8DCD4" stroke-width="1.5"/>
+<text x="708" y="696" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#287D73" text-anchor="start">医疗专项处理</text>
+<text x="1252" y="696" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#287D73" text-anchor="end">独立 Python 链路</text>
+<rect x="702" y="710" width="178" height="65" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="791.0" y="742.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">文档与版面</text>
+<text x="791.0" y="767.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">OCR / 分类 / 表格</text>
+<rect x="888" y="710" width="178" height="65" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="977.0" y="742.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">医学语义提取</text>
+<text x="977.0" y="767.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">Profile / 标本</text>
+<rect x="1074" y="710" width="178" height="65" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="1163.0" y="742.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">标准化与质控</text>
+<text x="1163.0" y="767.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">术语 / 单位 / 证据</text>
+<text x="708" y="798" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#4D6A66" text-anchor="start">PDFium / Pillow：分页、裁剪、拆分与复核</text>
+<rect x="108" y="822" width="1164" height="31" rx="6" fill="#D0EBE3" stroke="#D0EBE3" stroke-width="1.5"/>
+<text x="690" y="844" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="600" fill="#216C63" text-anchor="middle">统一 GLM Gateway  ·  请求并发限制  ·  无隐式付费重试  ·  调用用量记录</text>
+<path d="M90 530 H76 V960 H90" fill="none" stroke="#65829C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"  marker-end="url(#arrow)" marker-start="url(#arrowStart)"/>
+<text x="108" y="892" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#60758B" text-anchor="start">Java 读写业务数据</text>
+<path d="M1000 866 V913" fill="none" stroke="#65829C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"  marker-end="url(#arrow)" marker-start="url(#arrowStart)"/>
+<text x="1018" y="894" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#60758B" text-anchor="start">缓存 / 用量</text>
+<rect x="90" y="914" width="1200" height="140" rx="15" fill="#EDF2F7" stroke="#526C87" stroke-width="1.5"/>
+<rect x="90" y="914" width="7" height="140" rx="3" fill="#526C87" stroke="#526C87" stroke-width="0"/>
+<text x="114" y="945" font-family="Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#526C87" text-anchor="start">04  PostgreSQL 16 数据层</text>
+<text x="1270" y="944" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">JSONB · 持久化队列 · 原件去重</text>
+<rect x="108" y="960" width="283" height="75" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="249.5" y="997.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">业务数据</text>
+<text x="249.5" y="1022.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">项目 / 受试者 / CRF</text>
+<rect x="401" y="960" width="283" height="75" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="542.5" y="997.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">原始报告与证据</text>
+<text x="542.5" y="1022.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">SHA-256 / 审核历史</text>
+<rect x="694" y="960" width="283" height="75" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="835.5" y="997.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">任务及阶段结果</text>
+<text x="835.5" y="1022.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">任务状态 / 检查点</text>
+<rect x="987" y="960" width="283" height="75" rx="8" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.2"/>
+<text x="1128.5" y="997.5" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#24354B" text-anchor="middle">AI 辅助存储</text>
+<text x="1128.5" y="1022.5" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#60758B" text-anchor="middle">OCR Cache / Model Usage</text>
+<rect x="1340" y="224" width="415" height="642" rx="15" fill="#EDF2F7" stroke="#526C87" stroke-width="1.5"/>
+<rect x="1340" y="224" width="7" height="642" rx="3" fill="#526C87" stroke="#526C87" stroke-width="0"/>
+<text x="1364" y="255" font-family="Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#526C87" text-anchor="start">横向治理与工程保障</text>
+<text x="1735" y="254" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end"></text>
+<rect x="1356" y="274" width="383" height="97" rx="9" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.5"/>
+<text x="1374" y="300" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#324D67" text-anchor="start">安全授权</text>
+<text x="1374" y="328" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">独立账号 / 项目 ACL</text>
+<text x="1374" y="353" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">合成数据确认 / 授权有效期</text>
+<rect x="1356" y="385" width="383" height="97" rx="9" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.5"/>
+<text x="1374" y="411" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#324D67" text-anchor="start">隐私与数据生命周期</text>
+<text x="1374" y="439" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">敏感文本筛查</text>
+<text x="1374" y="464" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">终态批次副本保留与清理</text>
+<rect x="1356" y="496" width="383" height="97" rx="9" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.5"/>
+<text x="1374" y="522" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#324D67" text-anchor="start">数据质量治理</text>
+<text x="1374" y="550" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">原文证据 / 人工审核</text>
+<text x="1374" y="575" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">版本控制 / 修正历史</text>
+<rect x="1356" y="607" width="383" height="97" rx="9" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.5"/>
+<text x="1374" y="633" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#324D67" text-anchor="start">ModelOps</text>
+<text x="1374" y="661" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">调用次数 / P95 / Token</text>
+<text x="1374" y="686" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">可配置单价估算</text>
+<rect x="1356" y="718" width="383" height="97" rx="9" fill="#FFFFFF" stroke="#D5DFEA" stroke-width="1.5"/>
+<text x="1374" y="744" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#324D67" text-anchor="start">工程交付</text>
+<text x="1374" y="772" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">Docker Compose / GitHub CI</text>
+<text x="1374" y="797" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#52677F" text-anchor="start">Mock 回归 / 评测 / 压测</text>
+<path d="M1290 470 H1340 M1290 730 H1340" fill="none" stroke="#8197AD" stroke-width="2" stroke-dasharray="6 5"/>
+<rect x="1340" y="914" width="415" height="140" rx="15" fill="#F1ECF8" stroke="#6F5298" stroke-width="1.5"/>
+<rect x="1340" y="914" width="7" height="140" rx="3" fill="#6F5298" stroke="#6F5298" stroke-width="0"/>
+<text x="1364" y="945" font-family="Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#6F5298" text-anchor="start">外部 GLM 云端模型</text>
+<text x="1735" y="944" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">配置项</text>
+<text x="1358" y="971" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="700" fill="#62478C" text-anchor="start">GLM-OCR</text>
+<text x="1737" y="971" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">文档解析</text>
+<text x="1358" y="999" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="700" fill="#62478C" text-anchor="start">文本模型</text>
+<text x="1737" y="999" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">语义提取 / Copilot</text>
+<text x="1358" y="1027" font-family="Noto Sans CJK SC, sans-serif" font-size="18" font-weight="700" fill="#62478C" text-anchor="start">视觉模型</text>
+<text x="1737" y="1027" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#52677F" text-anchor="end">局部复核</text>
+<path d="M1272 838 H1325 V980 H1340" fill="none" stroke="#65829C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"  marker-end="url(#arrow)" />
+<text x="1328" y="898" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="500" fill="#60758B" text-anchor="start">HTTPS</text>
+<rect x="45" y="1096" width="1710" height="156" rx="12" fill="#FFF9EF" stroke="#D5AB66" stroke-width="1.5"/>
+<text x="65" y="1128" font-family="Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#9B641D" text-anchor="start">生产发布门禁（尚未完成）</text>
+<text x="65" y="1168" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#80571F" text-anchor="start">模型联调与真实评测</text>
+<text x="65" y="1197" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#80571F" text-anchor="start">独立 Gold 数据集 / OCR 坐标准确性</text>
+<text x="486" y="1168" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#80571F" text-anchor="start">医疗隐私合规</text>
+<text x="486" y="1197" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#80571F" text-anchor="start">可靠脱敏 / 全生命周期删除 / 法规审查</text>
+<text x="907" y="1168" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#80571F" text-anchor="start">生产安全与隔离</text>
+<text x="907" y="1197" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#80571F" text-anchor="start">DB RLS / TLS / 限流 / 安全测试</text>
+<text x="1328" y="1168" font-family="Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#80571F" text-anchor="start">复杂文档及负载</text>
+<text x="1328" y="1197" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#80571F" text-anchor="start">跨页续表 / 非检验病历 / 真实推理压测</text>
+<text x="65" y="1231" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#80571F" text-anchor="start">当前仅支持虚构数据测试；模型 ID 以实际环境配置为准。AI 独立数据库角色为可选部署加固，非默认启用。</text>
+<text x="48" y="1280" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#64788D" text-anchor="start">部署边界：Docker Compose（Web / Server / AI / PostgreSQL）</text>
+<text x="1755" y="1280" font-family="Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#64788D" text-anchor="end">源码基线：75bf269 · 2026-12-07</text>
+</svg>

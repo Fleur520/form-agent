@@ -179,3 +179,11 @@ CREATE TABLE IF NOT EXISTS model_usage_event (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_model_usage_created ON model_usage_event(created_at);
+
+CREATE TABLE IF NOT EXISTS model_usage_rate (
+ endpoint varchar(64) NOT NULL, model varchar(128) NOT NULL,
+ input_cny_per_million numeric(18,6) NOT NULL CHECK(input_cny_per_million>=0),
+ output_cny_per_million numeric(18,6) NOT NULL CHECK(output_cny_per_million>=0),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(endpoint,model)
+);

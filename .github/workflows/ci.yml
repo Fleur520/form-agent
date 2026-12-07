@@ -66,6 +66,13 @@ jobs:
       - run: python scripts/medical-crf-smoke.py
       - run: python scripts/medical-quality-smoke.py
       - run: python scripts/medical-load.py --confirm-mock --batches 10 --workers 4
+      - name: Verify AI database least privilege
+        env:
+          AI_DB_USER: formagent_ai_ci
+          AI_DB_PASSWORD: ci-synthetic-ai-db-password-123456789
+        run: |
+          docker compose exec -T -e AI_DB_USER -e AI_DB_PASSWORD postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < deploy/db/provision-ai-role.sql
+          python scripts/check-ai-db-role.py
       - name: Verify actual HTTP authorization
         env:
           FORMAGENT_AUTH_ENABLED: 'true'

@@ -21,4 +21,8 @@ api(path+"/purge-batch-copies",{"confirmed":False},expected=400)
 assert api(path+"/purge-batch-copies",{"confirmed":True})["purged"]==0
 assert not api(path,{**policy,"cloudAllowed":False},"PUT")["cloud_allowed"]
 assert isinstance(api("/admin/model-usage"),list)
+rate={"endpoint":"chat/completions","model":"synthetic-test-model","inputCnyPerMillion":"1.25","outputCnyPerMillion":"2.50"}
+api("/admin/model-usage/rates",{**rate,"inputCnyPerMillion":"-1"},expected=400)
+assert api("/admin/model-usage/rates",rate)["saved"]
+assert any(r["model"]=="synthetic-test-model" for r in api("/admin/model-usage/rates"))
 print("PASS: project authorization policy, expiry validation, retention preview/confirmation and usage API")

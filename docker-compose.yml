@@ -20,8 +20,8 @@ services:
       MEDICAL_SYNTHETIC_CLOUD_ALLOWED: ${MEDICAL_SYNTHETIC_CLOUD_ALLOWED:-false}
       OCR_DB_HOST: postgres
       OCR_DB_NAME: ${POSTGRES_DB:-form_agent}
-      OCR_DB_USER: ${POSTGRES_USER:-form_agent}
-      OCR_DB_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only-change-me}
+      OCR_DB_USER: ${AI_DB_USER:-${POSTGRES_USER:-form_agent}}
+      OCR_DB_PASSWORD: ${AI_DB_PASSWORD:-${POSTGRES_PASSWORD:-local-dev-only-change-me}}
       GLM_BASE_URL: ${GLM_BASE_URL:-https://open.bigmodel.cn/api/paas/v4/}
       GLM_API_KEY: ${GLM_API_KEY:-}
       GLM_OCR_MODEL: ${GLM_OCR_MODEL:-glm-ocr}
@@ -56,12 +56,12 @@ services:
       ai:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:${FORMAGENT_SERVER_PORT:-8081}:8080"
   web:
     build: ./form-agent-web
     depends_on:
       - server
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:${FORMAGENT_WEB_PORT:-8080}:80"
 volumes:
   pgdata:

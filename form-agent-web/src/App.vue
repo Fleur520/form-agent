@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import MedicalWorkspace from './MedicalWorkspace.vue'
 type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[];excludeKeywords?:string[];section?:string;selectionStrategy?:string;group?:string;children?:Field[]}
 type FormSchema = {formKey:string; name:string; fields:Field[];domain?:string;extractionRules?:string}
 type FormVersion = {id:string; version:number; schema:FormSchema; createdAt:string}
@@ -26,7 +27,7 @@ const chosenForm = computed(()=>forms.value.find(f=>f.id===selectedId.value))
 const activeForm = ref<FormVersion|null>(null)
 const tasks = ref<Summary[]>([])
 const task = ref<Task|null>(null)
-const step = ref<'form'|'extract'|'review'|'records'>('form')
+const step = ref<'form'|'extract'|'review'|'records'|'medical'>('form')
 const documentText = ref('WBC: 6.25 10^9/L\nHGB: 112 g/L\nDate: 2026-12-07')
 const fileData = ref('')
 const filename = ref('')
@@ -110,7 +111,7 @@ const diff = computed(()=>{
 const sourceMode = ref<'text'|'file'>('text')
 const visibleFields = computed(()=>activeForm.value?.schema.fields||[])
 const statuses:Record<string,string>={PENDING:'排队中',RUNNING:'提取中',REVIEW:'待审核',FAILED:'失败',COMPLETED:'已入库'}
-const titles = [{id:'form',label:'01 表单设计'},{id:'extract',label:'02 文档采集'},{id:'review',label:'03 原文审核'},{id:'records',label:'04 数据中心'}] as const
+const titles = [{id:'form',label:'01 表单设计'},{id:'extract',label:'02 文档采集'},{id:'review',label:'03 原文审核'},{id:'records',label:'04 数据中心'},{id:'medical',label:'05 医疗采集'}] as const
 async function api<T>(path:string, method='GET', body?:unknown):Promise<T>{
   const response=await fetch('/api'+path,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined})
   const data=await response.json()
@@ -215,10 +216,11 @@ function navigate(id:typeof step.value){if(id!=='review'){eventSource?.close();e
       <div class="side-bottom">全 GLM · Schema 驱动<br><small>仅限开发测试 / 脱敏数据</small></div>
     </aside>
     <main>
-      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">V1.0 RC · 本地工作台</span></header>
+      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">V1.1 Medical RC · 本地工作台</span></header>
       <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="message"/>
       <el-alert v-if="notice" :title="notice" type="success" show-icon :closable="false" class="message"/>
-      <template v-if="step==='form'">
+      <MedicalWorkspace v-if="step==='medical'"/>
+      <template v-else-if="step==='form'">
         <section class="panel">
           <div class="section-title"><div><h2>动态表单设计</h2><p>配置字段语义，发布后由程序自动生成提取 Prompt 与 JSON Schema。</p></div><el-button :disabled="busy" @click="addField">＋ 添加字段</el-button></div>
           <div class="actions"><el-button @click="run(listDrafts)">加载草稿列表</el-button><el-select v-model="draftId" @change="draftRevision=0" placeholder="选择已保存草稿"><el-option v-for="d in savedDrafts" :key="d.id" :label="d.schema.name+' · R'+d.revision" :value="d.id"/></el-select><el-button :disabled="!draftId" @click="loadDraft">打开</el-button><el-button @click="draftId='';draftRevision=0">另存新草稿</el-button><el-button type="primary" @click="saveDraft">保存草稿</el-button></div><div class="two"><label>表单名称<el-input v-model="schema.name"/></label><label>表单编码<el-input v-model="schema.formKey"/></label></div>

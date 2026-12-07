@@ -17,6 +17,7 @@ services:
     build: ./form-agent-ai
     environment:
       GLM_MODE: ${GLM_MODE:-mock}
+      MEDICAL_SYNTHETIC_CLOUD_ALLOWED: ${MEDICAL_SYNTHETIC_CLOUD_ALLOWED:-false}
       OCR_DB_HOST: postgres
       OCR_DB_NAME: ${POSTGRES_DB:-form_agent}
       OCR_DB_USER: ${POSTGRES_USER:-form_agent}

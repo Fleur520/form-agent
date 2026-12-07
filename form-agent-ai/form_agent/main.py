@@ -15,7 +15,9 @@ from .document import from_text, from_glm_ocr
 from .gateway import GlmGateway
 from .graph import graph
 
-app = FastAPI(title="FormAgent AI", version="0.4.0")
+from .medical_api import router as medical_router
+app = FastAPI(title="FormAgent AI", version="1.1.0")
+app.include_router(medical_router)
 
 class FieldConfig(BaseModel):
     code: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")

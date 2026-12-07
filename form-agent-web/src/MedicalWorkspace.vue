@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { computed,onMounted,ref } from 'vue'
+type Entity={id:string;code:string;name?:string}
+type Obs={rowId:string;name:string;rawValue:string;rawUnit:string;reference:string;flag:string;specimen:string;conceptCode:string|null;parsed:Record<string,unknown>;normalized:Record<string,unknown>|null;issues:string[];evidenceBlockIds:string[]}
+type Report={id:string;status:string;report_code:string|null;observed_at:string|null;analysis:{documentType:string;issues:string[];observations:Obs[];metadata:Record<string,{value:string|null;candidates:string[]}>;evidence:{id:string;text:string;page:number|null;bbox:number[]|null}[];mode:string;ruleVersion:string}}
+type Summary={id:string;report_code:string|null;observed_at:string|null;status:string}
+type Timeline={reportId:string;reportCode:string;observedAt:string;observation:Obs}
+const projects=ref<Entity[]>([]),centers=ref<Entity[]>([]),subjects=ref<Entity[]>([])
+const projectId=ref(''),centerId=ref(''),subjectId=ref('')
+const projectCode=ref('DEMO'),projectName=ref('虚构科研项目'),centerCode=ref('CENTER01'),subjectCode=ref('DEMO01')
+const currentSubject=computed(()=>subjects.value.find(x=>x.id===subjectId.value))
+const report=ref<Report|null>(null),reports=ref<Summary[]>([]),timeline=ref<Timeline[]>([])
+const synthetic=ref(false),confirmed=ref(false),busy=ref(false),error=ref(''),notice=ref('')
+const selectedEvidence=ref<string[]>([]),notes=ref<Record<string,string>>({})
+const concept=ref(''),strategy=ref('all')
+const sample='检验报告\nSubject: DEMO01\nReport: LAB001\nCollected: 2026-12-01T08:30:00\nSpecimen: serum\nCREA | 1.2 | mg/dL | 0.6-1.2 | H | serum\neGFR | >90 | mL/min/1.73m² | | | serum\nK | 4.3 | mmol/L | 3.5-5.3 | | serum'
+const documentText=ref(sample),file=ref(''),filename=ref(''),reading=ref(false)
+async function api<T>(path:string,method='GET',body?:unknown):Promise<T>{
+ const response=await fetch('/api/medical'+path,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined})
+ const data=await response.json();if(!response.ok)throw new Error(data.detail||'操作失败');return data as T
+}
+async function run(fn:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await fn()}catch(e){error.value=e instanceof Error?e.message:'操作失败'}finally{busy.value=false}}
+async function listProjects(){projects.value=await api<Entity[]>('/projects')}
+async function chooseProject(){centerId.value='';subjectId.value='';centers.value=[];subjects.value=[];clearReport();if(projectId.value)centers.value=await api<Entity[]>('/projects/'+projectId.value+'/centers')}
+async function chooseCenter(){subjectId.value='';subjects.value=[];clearReport();if(centerId.value)subjects.value=await api<Entity[]>('/centers/'+centerId.value+'/subjects')}
+function clearReport(){report.value=null;reports.value=[];timeline.value=[];confirmed.value=false;selectedEvidence.value=[];notes.value={}}
+async function chooseSubject(){clearReport();if(subjectId.value)reports.value=await api<Summary[]>('/subjects/'+subjectId.value+'/reports')}
+async function createProject(){await run(async()=>{const p=await api<{id:string}>('/projects','POST',{code:projectCode.value,name:projectName.value});await listProjects();projectId.value=p.id;await chooseProject()})}
+async function createCenter(){await run(async()=>{if(!projectId.value)throw new Error('先选择项目');const c=await api<{id:string}>('/projects/'+projectId.value+'/centers','POST',{code:centerCode.value});await chooseProject();centerId.value=c.id;await chooseCenter()})}
+async function createSubject(){await run(async()=>{if(!centerId.value)throw new Error('先选择中心');const s=await api<{id:string}>('/centers/'+centerId.value+'/subjects','POST',{code:subjectCode.value});await chooseCenter();subjectId.value=s.id;await chooseSubject()})}
+function selectFile(event:Event){const el=event.target as HTMLInputElement;const f=el.files?.[0];file.value='';filename.value='';if(!f)return;if(!['image/png','image/jpeg','application/pdf'].includes(f.type)||f.size>10_000_000){error.value='仅支持10MB内 PNG/JPEG/PDF';return}reading.value=true;const reader=new FileReader();reader.onload=()=>{file.value=String(reader.result);filename.value=f.name;reading.value=false};reader.onerror=()=>{reading.value=false;error.value='读取失败'};reader.readAsDataURL(f)}
+function setReport(r:Report){report.value=r;confirmed.value=false;notes.value={};selectedEvidence.value=[]}
+async function analyze(){await run(async()=>{if(!subjectId.value||!synthetic.value)throw new Error('请选择受试者并确认仅使用虚构数据');const r=await api<Report>('/reports','POST',{subjectId:subjectId.value,documentText:file.value?'':documentText.value,imageDataUri:file.value,syntheticConfirmed:true});setReport(r);reports.value=await api<Summary[]>('/subjects/'+subjectId.value+'/reports');notice.value='分析完成，等待人工核对'})}
+async function openReport(id:string){await run(async()=>setReport(await api<Report>('/reports/'+id)))}
+async function approve(){await run(async()=>{if(!report.value||!confirmed.value)return;setReport(await api<Report>('/reports/'+report.value.id+'/approve','POST',{confirmed:true,notes:notes.value}));reports.value=await api<Summary[]>('/subjects/'+subjectId.value+'/reports');notice.value='已确认入库'})}
+async function loadTimeline(){await run(async()=>{if(!subjectId.value)throw new Error('请选择受试者');const q=new URLSearchParams({strategy:strategy.value});if(concept.value.trim())q.set('concept',concept.value.trim());timeline.value=await api<Timeline[]>('/subjects/'+subjectId.value+'/timeline?'+q.toString())})}
+function display(v:Record<string,unknown>|null){return v?JSON.stringify(v):'待审核'}
+const blocked=computed(()=>!report.value||report.value.analysis.issues.length>0||report.value.analysis.observations.some(o=>o.issues.some(i=>i!=='verify_table_cell_association')))
+onMounted(()=>run(listProjects))
+</script>
+<template>
+ <section class="panel"><h2>医疗科研采集 · Medical Core</h2><p>仅供合成样本开发测试，不用于诊疗或真实患者数据。先建立项目、中心和虚构受试者。</p>
+ <el-alert v-if="error" :title="error" type="error" :closable="false"/><el-alert v-if="notice" :title="notice" type="success" :closable="false"/>
+ <div class="medical-grid">
+  <div><label>科研项目</label><el-select v-model="projectId" @change="run(chooseProject)"><el-option v-for="p in projects" :key="p.id" :label="p.name||p.code" :value="p.id"/></el-select><el-input v-model="projectCode" placeholder="项目编码"/><el-input v-model="projectName" placeholder="项目名称"/><el-button :loading="busy" @click="createProject">创建项目</el-button></div>
+  <div><label>研究中心</label><el-select v-model="centerId" @change="run(chooseCenter)"><el-option v-for="c in centers" :key="c.id" :label="c.code" :value="c.id"/></el-select><el-input v-model="centerCode" placeholder="中心编号"/><el-button :loading="busy" @click="createCenter">创建中心</el-button></div>
+  <div><label>受试者</label><el-select v-model="subjectId" @change="run(chooseSubject)"><el-option v-for="s in subjects" :key="s.id" :label="s.code" :value="s.id"/></el-select><el-input v-model="subjectCode" placeholder="虚构受试者编号"/><el-button :loading="busy" @click="createSubject">创建受试者</el-button></div>
+ </div></section>
+ <section class="panel"><h2>检验报告分析</h2><p>当前受试者：{{currentSubject?.code||'未选择'}}。Mock 使用六列管道分隔文本；真实 GLM 模式须另行开启合成数据云端权限。</p>
+ <el-button size="small" @click="documentText=sample;file='';filename=''">加载虚构报告</el-button><el-input v-model="documentText" type="textarea" :rows="10" :disabled="!!file"/>
+ <input type="file" accept="image/png,image/jpeg,application/pdf" @change="selectFile"><span>{{filename}}</span><el-button v-if="file" @click="file='';filename=''">清除文件</el-button>
+ <p>原图上传仅在显式开启合成样本云端权限后可用。系统无法保证自动脱敏。</p>
+ <el-checkbox v-model="synthetic">确认输入全部为虚构数据，不含任何真实患者信息</el-checkbox>
+ <div class="actions"><el-button type="primary" :loading="busy" :disabled="!synthetic||!subjectId||reading" @click="analyze">分析报告</el-button></div></section>
+ <section v-if="report" class="panel"><h2>报告审核 · {{report.status}}</h2><p>{{report.analysis.documentType}} / {{report.analysis.mode}} / {{report.analysis.ruleVersion}}</p>
+ <div v-if="report.analysis.issues.length" class="warn">{{report.analysis.issues.join(' / ')}}</div>
+ <div v-for="(meta,k) in report.analysis.metadata" :key="k"><strong>{{k}}</strong>：{{meta.value||'未确认'}} <small>{{meta.candidates.join(' / ')}}</small></div>
+ <div class="medical-review">
+ <div><h3>原文证据块</h3><div v-for="b in report.analysis.evidence" :key="b.id" :class="['evidence',{highlight:selectedEvidence.includes(b.id)}]"><small>{{b.id}} · {{b.page||'?'}}页</small><div>{{b.text}}</div></div></div>
+ <div><h3>检验结果</h3><div v-for="o in report.analysis.observations" :key="o.rowId" class="field-card">
+ <strong>{{o.name}} · {{o.conceptCode||'未映射'}}</strong><p>原始：{{o.rawValue}} {{o.rawUnit}} ｜ {{o.reference}} ｜ {{o.flag}} ｜ {{o.specimen}}</p><p>标准化：{{display(o.normalized)}}</p><p v-if="o.issues.length" class="warn">{{o.issues.join(' / ')}}</p>
+ <el-button size="small" @click="selectedEvidence=o.evidenceBlockIds">查看证据</el-button><el-input v-if="o.issues.length&&report.status==='REVIEW'" v-model="notes[o.rowId]" placeholder="核对说明"/></div></div></div>
+ <p v-if="blocked">存在阻断项，请核对源文档及受试者，纠正源数据后重新分析；本版不允许强制覆盖。</p>
+ <template v-if="report.status==='REVIEW'"><el-checkbox v-model="confirmed">已逐项核对身份、时间、原文结果、单位及行归属</el-checkbox><div class="actions"><el-button type="primary" :loading="busy" :disabled="blocked||!confirmed" @click="approve">确认入库</el-button></div></template></section>
+ <section class="panel"><h2>报告记录</h2><el-table :data="reports"><el-table-column prop="report_code" label="报告号"/><el-table-column prop="observed_at" label="检验时间"/><el-table-column prop="status" label="状态"/><el-table-column label="操作"><template #default="{row}"><el-button link @click="openReport(row.id)">查看</el-button></template></el-table-column></el-table></section>
+ <section class="panel"><h2>受试者检验时间轴</h2><div class="medical-grid"><el-input v-model="concept" placeholder="概念编码，如 CREATININE_SERUM"/><el-select v-model="strategy"><el-option label="全部" value="all"/><el-option label="首次" value="first"/><el-option label="最近" value="latest"/></el-select><el-button @click="loadTimeline" :loading="busy">查询已审核结果</el-button></div>
+ <el-table :data="timeline"><el-table-column prop="observedAt" label="时间"/><el-table-column prop="reportCode" label="报告"/><el-table-column prop="observation.conceptCode" label="指标"/><el-table-column label="标准化值"><template #default="{row}">{{display(row.observation.normalized)}}</template></el-table-column></el-table></section>
+</template>
+<style scoped>
+.medical-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.medical-grid>div{display:grid;gap:8px}.medical-review{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.medical-review>div{min-width:0;overflow-wrap:anywhere}input[type=file]{margin:12px 0}@media(max-width:850px){.medical-grid,.medical-review{grid-template-columns:1fr}}
+</style>

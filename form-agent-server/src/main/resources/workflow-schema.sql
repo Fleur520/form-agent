@@ -77,3 +77,26 @@ CREATE TABLE IF NOT EXISTS task_result_checkpoint (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(task_id,fence)
 );
+
+-- Medical Core: synthetic research workspace. All changes additive.
+CREATE TABLE IF NOT EXISTS medical_project (
+ id uuid PRIMARY KEY, code varchar(64) UNIQUE NOT NULL, name varchar(200) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS medical_center (
+ id uuid PRIMARY KEY, project_id uuid NOT NULL REFERENCES medical_project(id),
+ code varchar(64) NOT NULL, UNIQUE(project_id,code)
+);
+CREATE TABLE IF NOT EXISTS medical_subject (
+ id uuid PRIMARY KEY, center_id uuid NOT NULL REFERENCES medical_center(id),
+ code varchar(64) NOT NULL, UNIQUE(center_id,code)
+);
+CREATE TABLE IF NOT EXISTS medical_report (
+ id uuid PRIMARY KEY, subject_id uuid NOT NULL REFERENCES medical_subject(id),
+ report_code varchar(128), observed_at varchar(80), source_hash varchar(64) NOT NULL,
+ status varchar(16) NOT NULL CHECK(status IN ('REVIEW','APPROVED')),
+ analysis_json jsonb NOT NULL, review_json jsonb,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(subject_id,source_hash)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_medical_approved_report ON medical_report(subject_id,report_code) WHERE status='APPROVED';
+CREATE INDEX IF NOT EXISTS idx_medical_subject_timeline ON medical_report(subject_id,observed_at);

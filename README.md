@@ -1,4 +1,4 @@
-# FormAgent V1.0 RC
+# FormAgent V1.1 Medical Core RC
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
@@ -28,3 +28,6 @@ Smoke script assumes auth disabled in local mock mode; it creates synthetic reco
 
 ## Boundaries
 Release candidate, not production-ready. Shared-database tenant isolation, individual accounts, native LangGraph checkpoint resume, PDF/cropped visual review, durable conversation resume UI, real-model and load evaluation still outstanding. Refer to docs/v1.0.md.
+
+## Medical Core P0 increment
+See [medical scope and limitations](docs/v1.1-medical.md). Medical workspace accepts only synthetic data; default cloud access is disabled. Mock medical smoke: `python scripts/medical-smoke.py` after local mock startup.

@@ -1,9 +1,10 @@
 """Bounded in-process OCR cache for single-user development.
-Does not persist source files or cache across replicas. Use only with synthetic/deidentified input."""
+PostgreSQL checkpoint is optional; local cache is bounded. Use only with synthetic/deidentified input."""
 import copy
 import hashlib
 import os
 import threading
+import time
 from collections import OrderedDict
 from .document import from_glm_ocr
 
@@ -37,15 +38,18 @@ def parse_cached(gateway, data_uri):
     key = hashlib.sha256(("glm-ocr-adapter-v1\n"+gateway.base+"\n"+os.getenv("GLM_OCR_MODEL","glm-ocr")+"\n"+data_uri).encode()).hexdigest()
     with _lock:
         if key in _cache:
-            _cache.move_to_end(key)
-            return copy.deepcopy(_cache[key]), True
+            timestamp,blocks=_cache[key]
+            if time.monotonic()-timestamp<86400*7:
+                _cache.move_to_end(key)
+                return copy.deepcopy(blocks), True
+            del _cache[key]
     persisted=_read_checkpoint(key)
     if persisted is not None:return persisted, True
     blocks = from_glm_ocr(gateway.ocr(data_uri))
     if sum(len(b["text"]) for b in blocks) <= MAX_CHARS:
         _write_checkpoint(key,blocks)
         with _lock:
-            _cache[key] = copy.deepcopy(blocks)
+            _cache[key] = (time.monotonic(),copy.deepcopy(blocks))
             _cache.move_to_end(key)
             while len(_cache) > MAX_ENTRIES:
                 _cache.popitem(last=False)

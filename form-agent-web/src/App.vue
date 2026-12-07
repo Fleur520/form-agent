@@ -42,6 +42,10 @@ async function inspectVision(code:string){await run(async()=>{
   visionSuggestions.value[code]=r.result.suggestion
 })}
 const values = ref<Record<string,string>>({})
+const tableRows=ref<Record<string,Record<string,string|null>[]>>({})
+function addReviewRow(field:Field){(tableRows.value[field.code]??=[]).push(Object.fromEntries((field.children||[]).map(c=>[c.code,null])))}
+function removeReviewRow(code:string,index:number){tableRows.value[code]?.splice(index,1)}
+function tableCellEvidence(code:string,index:number,column:string){selectedEvidence.value=task.value?.result?.draft?.[code]?.rows?.[index]?.[column]?.evidenceBlockIds||[]}
 const notes = ref<Record<string,string>>({})
 const confirmed = ref(false)
 const requestId = ref('')
@@ -57,7 +61,7 @@ let eventSource:EventSource|undefined
 function subscribeTask(id:string){
   eventSource?.close();const source=new EventSource('/api/tasks/'+id+'/events');eventSource=source
   source.addEventListener('status',event=>{const status=JSON.parse((event as MessageEvent).data).status;if(!['PENDING','RUNNING'].includes(status)){source.close();if(task.value?.id===id&&!busy.value)void run(async()=>{await openTask(id);await loadTasks()})}})
-  source.onerror=()=>source.close()
+  source.onerror=()=>{source.close();if(eventSource===source)eventSource=undefined}
 }
 async function retryTask(){await run(async()=>{if(!task.value||!window.confirm('重新执行可能产生新的模型费用，确认重试？'))return;const id=task.value.id;await api('/tasks/'+id+'/retry','POST',{confirmed:true});await openTask(id)})}
 async function cancelTask(){await run(async()=>{if(!task.value)return;const id=task.value.id;await api('/tasks/'+id+'/cancel','POST');await openTask(id)})}
@@ -125,7 +129,7 @@ onMounted(()=>{
   pollTimer=setInterval(()=>{
     if(busy.value||step.value!=='review'||!task.value||!['PENDING','RUNNING'].includes(task.value.status))return
     const id=task.value.id
-    void run(async()=>{await openTask(id);await loadTasks()})
+    void run(async()=>{const state=await api<{status:string}>('/tasks/'+id+'/status');if(!['PENDING','RUNNING'].includes(state.status)){await openTask(id);await loadTasks()}else if(task.value?.id===id){task.value.status=state.status}})
   },2500)
 })
 onUnmounted(()=>{if(pollTimer)clearInterval(pollTimer);eventSource?.close()})
@@ -156,12 +160,12 @@ async function openTask(id:string){
     const history=await api<{fieldCode:string;result:{suggestion:{status:string;rawValue:string|null;rawUnit:string|null;quote:string}}}[]>('/tasks/'+id+'/vision')
     for(const h of history)if(!visionSuggestions.value[h.fieldCode])visionSuggestions.value[h.fieldCode]=h.result.suggestion
   }
-  values.value={};notes.value={}
+  values.value={};notes.value={};tableRows.value={}
   for(const field of f.schema.fields){
     const stored=t.review?.values[field.code]
     if(field.type==='table'){
       const rows=t.status==='COMPLETED'?stored:(t.result?.draft?.[field.code]?.rows||[]).map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,v.rawValue])))
-      values.value[field.code]=JSON.stringify(rows??[],null,2);notes.value[field.code]='';continue
+      tableRows.value[field.code]=Array.isArray(rows)?rows.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,v==null?null:String(v)]))):[];notes.value[field.code]='';continue
     }
     values.value[field.code]=t.status==='COMPLETED'?(stored==null?'':String(stored)):(t.result?.draft?.[field.code]?.rawValue||'')
     notes.value[field.code]=''
@@ -189,8 +193,11 @@ function needNote(field:Field){
 }
 async function review(){await run(async()=>{
   if(!task.value||!confirmed.value)throw new Error('请先确认已逐项核对原文')
-  await api<Task>('/tasks/'+task.value.id+'/review','POST',{confirmed:confirmed.value,values:Object.fromEntries(visibleFields.value.map(f=>[f.code,f.type==='table'?JSON.parse(values.value[f.code]||'[]'):values.value[f.code]?.trim()||null])),notes:notes.value})
+  await api<Task>('/tasks/'+task.value.id+'/review','POST',{confirmed:confirmed.value,values:Object.fromEntries(visibleFields.value.map(f=>[f.code,f.type==='table'?(tableRows.value[f.code]||[]).map(row=>Object.fromEntries((f.children||[]).map(c=>[c.code,row[c.code]?.trim()||null]))):values.value[f.code]?.trim()||null])),notes:notes.value})
   await openTask(task.value.id);await loadTasks();notice.value='审核通过，已持久化入库'
+})}
+async function exportExcel(id:string){await run(async()=>{
+  const response=await fetch('/api/tasks/'+id+'/export.xlsx');if(!response.ok)throw new Error('Excel 导出失败');const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download='form-agent-'+id+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 })}
 async function exportRecord(id:string){await run(async()=>{
   const response=await fetch('/api/tasks/'+id+'/export')
@@ -277,19 +284,19 @@ function navigate(id:typeof step.value){if(id!=='review'){eventSource?.close();e
                 <div v-if="visionSuggestions[f.code]" class="evidence"><small>视觉建议（未自动回填）</small>{{visionSuggestions[f.code].status}} · {{visionSuggestions[f.code].rawValue??'未确认'}} {{visionSuggestions[f.code].rawUnit||''}}<div>{{visionSuggestions[f.code].quote}}</div></div>
                 <p class="raw">AI 原值：{{task.result.draft?.[f.code]?.rawValue??'未提取'}} {{task.result.draft?.[f.code]?.rawUnit||''}} · 目标单位 {{f.unit||'无'}}</p>
                 <div v-if="task.result.draft?.[f.code]?.issues?.length" class="warn">{{task.result?.draft?.[f.code]?.issues.join(' / ')}}</div>
-                <el-input v-if="f.type==='table'" type="textarea" :rows="8" v-model="values[f.code]" :disabled="task.status!=='REVIEW'" placeholder="JSON 行数组；每个单元格为字符串或 null"/><el-select v-else-if="f.type==='enum'" v-model="values[f.code]" clearable :disabled="task.status!=='REVIEW'"><el-option v-for="o in f.options" :key="o" :label="o" :value="o"/></el-select>
+                <div v-if="f.type==='table'" class="table-review"><div v-for="(row,i) in tableRows[f.code]" :key="i" class="field-card"><div class="field-head"><strong>第 {{i+1}} 行</strong><el-button v-if="task.status==='REVIEW'" size="small" type="danger" plain @click="removeReviewRow(f.code,i)">删除</el-button></div><div class="field-grid"><label v-for="col in f.children" :key="col.code">{{col.label}}<el-select v-if="col.type==='enum'" :model-value="row[col.code]||''" clearable :disabled="task.status!=='REVIEW'" @update:model-value="row[col.code]=$event||null"><el-option v-for="o in col.options" :key="o" :label="o" :value="o"/></el-select><el-input v-else :model-value="row[col.code]||''" :disabled="task.status!=='REVIEW'" @update:model-value="row[col.code]=$event||null"/><el-button size="small" @click="tableCellEvidence(f.code,i,col.code)">原始位置证据</el-button></label></div></div><el-button v-if="task.status==='REVIEW'" size="small" @click="addReviewRow(f)">＋ 添加审核行</el-button><p>添加、删除、排序或修改行后，必须核对原文并填写整表审核说明。证据按钮对应 AI 原始行索引，调整行后请以原文为准。</p></div><el-select v-else-if="f.type==='enum'" v-model="values[f.code]" clearable :disabled="task.status!=='REVIEW'"><el-option v-for="o in f.options" :key="o" :label="o" :value="o"/></el-select>
                 <el-input v-else v-model="values[f.code]" :disabled="task.status!=='REVIEW'" placeholder="请输入核对后的值"/>
                 <label v-if="task.status==='REVIEW'">修正/异常说明{{needNote(f)?'（必填）':''}}<el-input v-model="notes[f.code]" placeholder="依据原文说明修正原因"/></label>
               </div>
               <template v-if="task.status==='REVIEW'"><el-checkbox v-model="confirmed">已逐项核对文档，确认审核结果</el-checkbox><div class="actions"><el-button type="primary" :disabled="!confirmed" :loading="busy" @click="review">确认审核并入库</el-button></div></template>
-              <div v-if="task.status==='COMPLETED'" class="actions"><el-button type="primary" :loading="busy" @click="exportRecord(task.id)">导出 JSON</el-button></div>
+              <div v-if="task.status==='COMPLETED'" class="actions"><el-button type="primary" :loading="busy" @click="exportRecord(task.id)">导出 JSON</el-button><el-button :loading="busy" @click="exportExcel(task.id)">导出 Excel</el-button></div>
             </section>
           </div>
         </template>
       </template>
       <template v-else>
         <section class="panel"><div class="section-title"><h2>采集任务与结构化记录</h2><div class="toolbar"><el-select v-model="filter" @change="run(loadTasks)" style="width:140px"><el-option label="全部状态" value=""/><el-option v-for="(v,k) in statuses" :key="k" :label="v" :value="k"/></el-select><el-button :loading="busy" @click="run(loadTasks)">刷新</el-button></div></div>
-          <el-table :data="tasks" empty-text="暂无采集记录"><el-table-column prop="formName" label="表单" min-width="140"/><el-table-column prop="version" label="版本" width="75"/><el-table-column label="状态" width="100"><template #default="{row}">{{statuses[row.status]}}</template></el-table-column><el-table-column label="创建时间" min-width="180"><template #default="{row}">{{new Date(row.createdAt).toLocaleString()}}</template></el-table-column><el-table-column label="操作" width="175"><template #default="{row}"><el-button link type="primary" @click="run(()=>openTask(row.id))">查看</el-button><el-button v-if="row.status==='COMPLETED'" link type="primary" @click="exportRecord(row.id)">导出</el-button></template></el-table-column></el-table>
+          <el-table :data="tasks" empty-text="暂无采集记录"><el-table-column prop="formName" label="表单" min-width="140"/><el-table-column prop="version" label="版本" width="75"/><el-table-column label="状态" width="100"><template #default="{row}">{{statuses[row.status]}}</template></el-table-column><el-table-column label="创建时间" min-width="180"><template #default="{row}">{{new Date(row.createdAt).toLocaleString()}}</template></el-table-column><el-table-column label="操作" width="205"><template #default="{row}"><el-button link type="primary" @click="run(()=>openTask(row.id))">查看</el-button><el-button v-if="row.status==='COMPLETED'" link type="primary" @click="exportRecord(row.id)">JSON</el-button><el-button v-if="row.status==='COMPLETED'" link type="primary" @click="exportExcel(row.id)">Excel</el-button></template></el-table-column></el-table>
         </section>
       </template>
     </main>

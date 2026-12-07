@@ -12,7 +12,7 @@ First clone: copy .env.example to .env (PowerShell: Copy-Item .env.example .env)
 Before live mode configure GLM_MODE=live, a standard GLM_API_KEY, available model IDs and FORMAGENT_AUTH_ENABLED=true plus five distinct >=16-character role passwords. Browser Basic Auth role usernames: admin/designer/collector/reviewer/viewer. Do not expose the app publicly; TLS, security validation and proper user management are required for network deployment. No real patient data.
 
 ## Features
-Dynamic forms and repeated tables, Copilot suggestion review, persistent drafts, versioned Prompt compiler, GLM-OCR and extraction, PostgreSQL worker, SSE/status, manual retry, source deduplication and persistent OCR cache, human review and JSON export, workspace role authorization and audit, synthetic regression and CI. See [V1.0 RC scope](docs/v1.0.md).
+Dynamic forms and repeated tables, Copilot suggestion review, persistent drafts, versioned Prompt compiler, GLM-OCR and extraction, PostgreSQL worker, SSE/status, manual retry, source deduplication and persistent OCR cache, human review and JSON/Excel export, workspace role authorization and audit, synthetic regression and CI. See [V1.0 RC scope](docs/v1.0.md).
 
 ## Tests
 ```bash
@@ -27,4 +27,4 @@ python scripts/smoke-test.py --confirm-mock
 Smoke script assumes auth disabled in local mock mode; it creates synthetic records. Java mvn test; Web npm install && npm run build. Check Actions for actual results.
 
 ## Boundaries
-Release candidate, not production-ready. Shared-database tenant isolation, individual accounts, native LangGraph checkpoint resume, PDF/cropped visual review, durable conversation resume UI, XLSX export, real-model and load evaluation still outstanding. Refer to docs/v1.0.md.
+Release candidate, not production-ready. Shared-database tenant isolation, individual accounts, native LangGraph checkpoint resume, PDF/cropped visual review, durable conversation resume UI, real-model and load evaluation still outstanding. Refer to docs/v1.0.md.

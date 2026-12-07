@@ -124,3 +124,13 @@ assert api("/tasks/"+row_id+"/review",rowreview)["status"]=="COMPLETED"
 assert api("/tasks/"+row_id+"/export")["values"]["meds"][1]["dose"]==10
 assert api("/admin/metrics")["reviewed"]>=2
 print("PASS: persistent drafts, repeated row extraction/review, task status, metrics")
+
+
+# Download actual XLSX and verify workbook archive contains both sheets.
+import io,zipfile
+with urllib.request.urlopen(BASE+"/tasks/"+row_id+"/export.xlsx",timeout=30) as response:
+    assert "spreadsheetml" in response.headers["Content-Type"]
+    with zipfile.ZipFile(io.BytesIO(response.read())) as book:
+        assert "xl/worksheets/sheet1.xml" in book.namelist()
+        assert "xl/worksheets/sheet2.xml" in book.namelist()
+print("PASS: actual XLSX export with child table")

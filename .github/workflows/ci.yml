@@ -60,6 +60,21 @@ jobs:
           done
           exit 1
       - run: python scripts/smoke-test.py --confirm-mock
+      - name: Verify actual HTTP authorization
+        env:
+          FORMAGENT_AUTH_ENABLED: 'true'
+          FORMAGENT_ADMIN_PASSWORD: ci-admin-ephemeral-123456
+          FORMAGENT_DESIGNER_PASSWORD: ci-designer-ephemeral-123456
+          FORMAGENT_COLLECTOR_PASSWORD: ci-collector-ephemeral-123456
+          FORMAGENT_REVIEWER_PASSWORD: ci-reviewer-ephemeral-123456
+          FORMAGENT_VIEWER_PASSWORD: ci-viewer-ephemeral-123456
+        run: |
+          docker compose up -d --force-recreate server
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8081/api/health >/dev/null; then break; fi
+            sleep 2
+          done
+          python scripts/auth-smoke.py
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()

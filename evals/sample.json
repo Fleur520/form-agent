@@ -1,0 +1,29 @@
+{
+  "fields": [
+    {
+      "code": "wbc",
+      "label": "白细胞计数",
+      "type": "decimal",
+      "aliases": [
+        "WBC"
+      ],
+      "unit": "10^9/L",
+      "required": true
+    },
+    {
+      "code": "hgb",
+      "label": "血红蛋白",
+      "type": "decimal",
+      "aliases": [
+        "HGB"
+      ],
+      "unit": "g/L",
+      "required": true
+    }
+  ],
+  "document_text": "WBC: 6.25 10^9/L\nHGB: 112 g/L",
+  "expected": {
+    "wbc": "6.25",
+    "hgb": "112"
+  }
+}

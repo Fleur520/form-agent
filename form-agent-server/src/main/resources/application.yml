@@ -1,0 +1,6 @@
+server:
+  port: 8080
+  error:
+    include-message: never
+ai:
+  base-url: ${AI_BASE_URL:http://localhost:8000}

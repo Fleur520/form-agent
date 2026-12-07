@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-form_agent}
+      POSTGRES_USER: ${POSTGRES_USER:-form_agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only-change-me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/db/001-init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  ai:
+    build: ./form-agent-ai
+    environment:
+      GLM_MODE: ${GLM_MODE:-mock}
+      GLM_BASE_URL: ${GLM_BASE_URL:-https://open.bigmodel.cn/api/paas/v4/}
+      GLM_API_KEY: ${GLM_API_KEY:-}
+      GLM_OCR_MODEL: ${GLM_OCR_MODEL:-glm-ocr}
+      GLM_TEXT_MODEL: ${GLM_TEXT_MODEL:-glm-5.3-flash}
+      GLM_VISION_MODEL: ${GLM_VISION_MODEL:-glm-5.4}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  server:
+    build: ./form-agent-server
+    environment:
+      AI_BASE_URL: http://ai:8000
+    depends_on:
+      ai:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8080"
+  web:
+    build: ./form-agent-web
+    depends_on:
+      - server
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  pgdata:

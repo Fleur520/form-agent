@@ -129,3 +129,17 @@ CREATE TABLE IF NOT EXISTS medical_batch_item (
 CREATE INDEX IF NOT EXISTS idx_med_batch_queue ON medical_batch_item(status,created_at);
 
 ALTER TABLE medical_batch_item ADD COLUMN IF NOT EXISTS ordinal integer NOT NULL DEFAULT 0;
+
+ALTER TABLE medical_report ADD COLUMN IF NOT EXISTS revision bigint NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS medical_row_correction (
+ id uuid PRIMARY KEY, report_id uuid NOT NULL REFERENCES medical_report(id),
+ row_id varchar(64) NOT NULL, revision bigint NOT NULL,
+ before_json jsonb NOT NULL, after_json jsonb NOT NULL,
+ reason varchar(2000) NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(report_id,revision)
+);
+CREATE TABLE IF NOT EXISTS medical_visual_review (
+ id uuid PRIMARY KEY, report_id uuid NOT NULL REFERENCES medical_report(id),
+ row_id varchar(64) NOT NULL, result_json jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);

@@ -1,0 +1,80 @@
+"""Conservative Markdown table reconstruction. A row inherits a block reference, never an invented cell bbox."""
+import re
+from .medical import key
+
+HEADERS={
+ "name":{"项目","检验项目","项目名称","item","test","analyte"},
+ "rawValue":{"结果","实测值","检验结果","result","value"},
+ "rawUnit":{"单位","unit"},
+ "reference":{"参考范围","参考区间","参考值","reference","reference range"},
+ "flag":{"标记","异常标记","提示","flag"},
+ "specimen":{"标本","标本类型","specimen"},
+}
+SPECIMENS={"血清":"serum","血浆":"plasma","全血":"whole_blood","尿液":"urine","尿":"urine","serum":"serum","plasma":"plasma","whole_blood":"whole_blood","urine":"urine","unknown":"unknown"}
+
+def split(line):
+    return [x.strip() for x in line.strip().strip("|").split("|")]
+
+def header_map(cells):
+    out={}
+    for i,c in enumerate(cells):
+        matches=[k for k,aliases in HEADERS.items() if key(c) in {key(a) for a in aliases}]
+        if len(matches)!=1 or matches[0] in out:return None
+        out[matches[0]]=i
+    return out if {"name","rawValue","rawUnit"}<=out.keys() else None
+
+def separator(cells):
+    return bool(cells) and all(re.fullmatch(r":?-{3,}:?",c) for c in cells)
+
+def reconstruct(blocks, report_specimen):
+    rows=[]; issues=[]; active=None; pending=None; last_page=None; last_id=None
+    for b in blocks:
+        page=b.get("page")
+        # Never inherit a column mapping across a page boundary without a repeated header.
+        if page!=last_page:active=None;pending=None
+        last_page=page
+        lines=b["text"].splitlines()
+        for index,line in enumerate(lines):
+            if "|" not in line:
+                if line.strip():active=None;pending=None
+                continue
+            cells=split(line)
+            h=header_map(cells)
+            if h:
+                pending=(h,len(cells),b["id"]);active=None;continue
+            if separator(cells):
+                if pending and len(cells)==pending[1]:
+                    active=pending[:2];last_id=pending[2]
+                pending=None;continue
+            pending=None
+            if active is None:continue
+            h,n=active
+            if len(cells)!=n:
+                issues.append("table_column_count_mismatch");active=None;continue
+            data={k:cells[i] for k,i in h.items()}
+            if not data["name"]:issues.append("empty_table_item");continue
+            specimen=SPECIMENS.get(data.get("specimen",report_specimen or ""), "unknown")
+            rows.append({"name":data["name"],"rawValue":data["rawValue"],"rawUnit":data["rawUnit"],
+                         "reference":data.get("reference",""),"flag":data.get("flag",""),"specimen":specimen,
+                         "evidenceBlockIds":list(dict.fromkeys([b["id"],last_id])),
+                         "tableRow":{"blockId":b["id"],"lineIndex":index,"columns":h,"cells":cells}})
+        # Only consecutive blocks on same page may inherit; free text resets.
+    return rows,list(dict.fromkeys(issues))
+
+def page_groups(blocks):
+    """Suggest splits, not automatic clinical attribution. Missing page identity stays unresolved."""
+    from .medical import classify,metadata
+    pages={}
+    for b in blocks:
+        p=b.get("page")
+        if not isinstance(p,int) or p<1:return []
+        pages.setdefault(p,[]).append(b)
+    groups=[]
+    for p,bs in sorted(pages.items()):
+        m=metadata(bs)
+        identity=(classify(bs),m["subjectCode"]["value"],m["reportCode"]["value"],m["observedAt"]["value"])
+        complete=identity[0] not in ("unknown","mixed") and all(identity[1:])
+        if complete and groups and groups[-1]["identity"]==list(identity) and groups[-1]["pages"][-1]==p-1:
+            groups[-1]["pages"].append(p)
+        else:groups.append({"pages":[p],"identity":list(identity),"requiresReview":True,"identityComplete":bool(complete)})
+    return groups

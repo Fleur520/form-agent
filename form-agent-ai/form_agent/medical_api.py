@@ -12,6 +12,8 @@ from jsonschema import ValidationError
 import httpx
 
 router=APIRouter(prefix="/v1/medical")
+from .medical_review import router as review_router
+router.include_router(review_router, prefix="")
 class MedicalRequest(BaseModel):
     subjectCode: str=Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     documentText: str=Field(default='',max_length=80000)

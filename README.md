@@ -1,4 +1,4 @@
-# FormAgent V1.2 Medical Core RC
+# FormAgent V1.3 Medical Quality RC
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
@@ -34,3 +34,6 @@ See [medical scope and limitations](docs/v1.1-medical.md). Medical workspace acc
 
 ## Medical P0 integration
 [Visit and CRF mapping, batch collection and research Excel export](docs/v1.2-medical-p0.md). The synthetic-only end-to-end check is `python scripts/medical-crf-smoke.py` in local mock mode. No real patient data or production use.
+
+## Medical Quality Engine
+[Quality scope and remaining gates](docs/v1.3-medical-quality.md): local PDF/image preview, manual ROI crop, independent GLM visual suggestion, table reconstruction and audited corrections. Mock quality test: `python scripts/medical-quality-smoke.py`. Synthetic only.

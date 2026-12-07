@@ -90,7 +90,7 @@ public class MedicalController {
     }
     @GetMapping("/reports/{id}")
     public Map<String,Object> report(@PathVariable UUID id){
-        var row=one(db.queryForList("SELECT id,subject_id,report_code,observed_at,status,analysis_json,review_json,created_at FROM medical_report WHERE id=?",id));
+        var row=one(db.queryForList("SELECT id,subject_id,report_code,observed_at,status,analysis_json,review_json,revision,created_at FROM medical_report WHERE id=?",id));
         Map<String,Object> result=new LinkedHashMap<>(row);
         result.put("analysis",json(result.remove("analysis_json")));
         result.put("review",json(result.remove("review_json")));
@@ -108,6 +108,7 @@ public class MedicalController {
         one(db.queryForList("SELECT id FROM medical_report WHERE id=? FOR UPDATE",id));
         var report=report(id);
         if("APPROVED".equals(report.get("status")))return report;
+        if(body.path("revision").asLong(0)!=((Number)report.get("revision")).longValue())throw err(HttpStatus.CONFLICT,"Report revision changed; reload");
         if(!body.path("confirmed").asBoolean(false))throw err(HttpStatus.BAD_REQUEST,"Explicit source verification required");
         JsonNode analysis=(JsonNode)report.get("analysis");
         if(!analysis.path("issues").isEmpty()||report.get("report_code")==null||report.get("observed_at")==null)
@@ -120,7 +121,7 @@ public class MedicalController {
             expected.add(rid);
             // Unknown concepts, units, and evidence mismatches must not become normalized data.
             for(JsonNode issue:row.path("issues")){
-                if(!"verify_table_cell_association".equals(issue.asText()))
+                if(!Set.of("verify_table_cell_association","verify_manual_source").contains(issue.asText()))
                     throw err(HttpStatus.CONFLICT,"Unresolved row quality issue: "+rid);
             }
             if(!row.path("issues").isEmpty())required(notes,rid,2000);

@@ -9,7 +9,7 @@ from .compiler import canonical
 from .medical_profiles import LAB_SYSTEM,LAB_PROFILE,LAB_PROFILE_VERSION
 from jsonschema import Draft202012Validator
 
-VERSION="medical-lab-v1.1.0"
+VERSION="medical-lab-v1.3.0"
 # Internal concept identifiers, NOT LOINC/ICD codes. Conversion factors require clinical validation.
 CONCEPTS={
  "WBC":("白细胞计数",["WBC","白细胞","白细胞计数"],"10^9/L",["whole_blood"]),
@@ -150,7 +150,11 @@ def analyze(blocks,subject_code,mode="mock"):
         datetime.fromisoformat(observed)
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:[T ].+)?",observed):raise ValueError()
     except ValueError:issues.append("observation_time_missing_or_invalid")
-    rows=(model_rows(blocks) if mode=="live" else parse_rows(blocks)) if category=="laboratory" else []
+    from .medical_layout import reconstruct,page_groups
+    structured,layout_issues=reconstruct(blocks,meta["specimen"]["value"])
+    # Live model remains primary: structured rows are supplemental evidence, never silently replace uncovered tables.
+    rows=(model_rows(blocks) if mode=="live" else (structured or parse_rows(blocks))) if category=="laboratory" else []
+    if layout_issues:issues.extend(layout_issues)
     by_id={b["id"]:b["text"] for b in blocks}
     output=[]
     for i,row in enumerate(rows[:300]):
@@ -160,7 +164,10 @@ def analyze(blocks,subject_code,mode="mock"):
         elif not any(key(row["name"]) in key(by_id[k]) and row["rawValue"] and row["rawValue"] in by_id[k] for k in ids):
             quality["issues"].append("evidence_mismatch")
         # Even same-block presence cannot prove the value belongs to the item in real OCR.
-        if mode=="live":quality["issues"].append("verify_table_cell_association")
+        if mode=="live":
+            matches=[r for r in structured if all(row.get(k)==r.get(k) for k in ("name","rawValue","rawUnit","reference","flag","specimen")) and set(row["evidenceBlockIds"])&set(r["evidenceBlockIds"])]
+            if len(matches)==1:row["tableRow"]=matches[0]["tableRow"]
+            quality["issues"].append("verify_table_cell_association")
         if row["specimen"]=="unknown":quality["issues"].append("specimen_unverified")
         report_specimen=meta["specimen"]["value"]
         if report_specimen and report_specimen in ("serum","plasma","urine","whole_blood") and report_specimen!=row["specimen"]:
@@ -174,4 +181,4 @@ def analyze(blocks,subject_code,mode="mock"):
         seen.add(identity)
     if len(rows)>300:issues.append("row_limit_exceeded")
     return {"documentType":category,"metadata":meta,"issues":issues,"observations":output,"evidence":blocks,
-        "ruleVersion":VERSION,"profileVersion":LAB_PROFILE_VERSION,"mode":mode,"requiresHumanReview":True}
+        "ruleVersion":VERSION,"profileVersion":LAB_PROFILE_VERSION,"layoutRows":structured,"pageGroups":page_groups(blocks),"mode":mode,"requiresHumanReview":True}

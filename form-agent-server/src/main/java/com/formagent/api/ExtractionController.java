@@ -35,7 +35,7 @@ public class ExtractionController {
     }
 
     public ResponseEntity<String> internal(String route, String body) {
-        if (!java.util.Set.of("/v1/copilot", "/v1/prompt/preview", "/v1/vision/review", "/v1/medical/analyze").contains(route)) throw new IllegalArgumentException("Unknown internal route");
+        if (!java.util.Set.of("/v1/copilot", "/v1/prompt/preview", "/v1/vision/review", "/v1/medical/analyze", "/v1/medical/page", "/v1/medical/crop-review", "/v1/medical/normalize").contains(route)) throw new IllegalArgumentException("Unknown internal route");
         return post(URI.create(baseUrl + route), body);
     }
 

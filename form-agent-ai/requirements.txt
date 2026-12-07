@@ -4,3 +4,5 @@ httpx==0.28.1
 jsonschema==4.23.0
 langgraph==0.3.34
 psycopg[binary]==3.2.9
+Pillow>=11.3,<13
+pypdfium2>=4.30,<6

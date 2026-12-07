@@ -18,7 +18,7 @@ png="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 h=hashlib.sha256(png.encode()).hexdigest()
 schema={"formKey":"storage_"+uuid.uuid4().hex,"name":"Synthetic storage","fields":[{"code":"value","label":"Value","type":"string"}]}
 form=api("/forms/publish",schema)
-task=api("/tasks",{"id":str(uuid.uuid4()),"formVersionId":form["id"],"imageDataUri":png})
+task=api("/tasks",{"taskId":str(uuid.uuid4()),"formVersionId":form["id"],"imageDataUri":png})
 assert api("/tasks/"+task["id"])["input"]["imageDataUri"]==png
 assert sql(f"SELECT count(*) FROM document_blob WHERE sha256='{h}' AND object_key IS NOT NULL AND content IS NULL AND media_type='image/png'")== "1"
 # Confirm the private bucket cannot be read without credentials from internal network.

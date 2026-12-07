@@ -90,6 +90,7 @@ jobs:
           python scripts/auth-smoke.py
           python scripts/medical-access-smoke.py
           python scripts/medical-policy-smoke.py
+          python scripts/medical-governance-regression.py
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()

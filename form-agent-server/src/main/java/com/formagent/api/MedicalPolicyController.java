@@ -76,7 +76,7 @@ public class MedicalPolicyController {
     public Map<String,Object> purge(@PathVariable UUID id,@RequestBody JsonNode b){
         guard(id);
         if(!b.path("confirmed").asBoolean(false))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Explicit deletion confirmation required");
-        int n=db.update("UPDATE medical_batch_item SET source_json='{}'::jsonb,source_purged_at=now() WHERE id IN (SELECT i.id "+eligible()+")",id);
+        int n=db.update("UPDATE medical_batch_item SET source_json='{}'::jsonb,source_purged_at=now() WHERE source_purged_at IS NULL AND id IN (SELECT i.id "+eligible()+")",id);
         return Map.of("purged",n);
     }
 }

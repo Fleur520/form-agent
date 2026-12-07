@@ -162,3 +162,20 @@ CREATE TABLE IF NOT EXISTS medical_split_lineage (
  parent_report_id uuid NOT NULL REFERENCES medical_report(id),
  groups_json jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS medical_project_policy (
+ project_id uuid PRIMARY KEY REFERENCES medical_project(id),
+ cloud_allowed boolean NOT NULL DEFAULT false,
+ valid_until timestamptz,
+ purpose varchar(200) NOT NULL,
+ batch_retention_days integer NOT NULL CHECK(batch_retention_days BETWEEN 1 AND 365),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE medical_batch_item ADD COLUMN IF NOT EXISTS source_purged_at timestamptz;
+CREATE TABLE IF NOT EXISTS model_usage_event (
+ id uuid PRIMARY KEY, endpoint varchar(64) NOT NULL, model varchar(128) NOT NULL,
+ success boolean NOT NULL, duration_ms bigint NOT NULL,
+ input_tokens bigint, output_tokens bigint, total_tokens bigint,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_model_usage_created ON model_usage_event(created_at);

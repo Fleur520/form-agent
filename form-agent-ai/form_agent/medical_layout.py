@@ -85,31 +85,38 @@ class StrictTable(HTMLParser):
     """Flat HTML table only; reject spans, nesting and malformed cells instead of guessing."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.tables=[];self.table=None;self.row=None;self.cell=None;self.invalid=False
+        self.tables=[];self.table=None;self.row=None;self.cell=None;self.invalid=False;self.span=1;self.grouped=False
     def handle_starttag(self,tag,attrs):
         if tag=="table":
             if self.table is not None:self.invalid=True;return
-            self.table=[];return
+            self.table=[];self.grouped=False;return
         if self.table is None:return
         if tag=="tr":
             if self.row is not None:self.invalid=True
             self.row=[]
         elif tag in ("td","th"):
             if self.row is None or self.cell is not None:self.invalid=True;return
-            if any(k in ("rowspan","colspan") and v!="1" for k,v in attrs):self.invalid=True
+            attributes=dict(attrs);self.span=1
+            if attributes.get("rowspan","1")!="1":self.invalid=True
+            if attributes.get("colspan","1")!="1":
+                try:self.span=int(attributes["colspan"])
+                except (ValueError,TypeError):self.span=1;self.invalid=True
+                # Only explicit grouped first-header cells; body merges remain ambiguous.
+                if tag!="th" or self.table or not 2<=self.span<=12:self.invalid=True;self.span=1
+                else:self.grouped=True
             self.cell=[]
         elif tag=="br" and self.cell is not None:self.cell.append(" ")
     def handle_data(self,data):
         if self.cell is not None:self.cell.append(data)
     def handle_endtag(self,tag):
         if tag in ("td","th") and self.cell is not None and self.row is not None:
-            self.row.append("".join(self.cell).strip());self.cell=None
+            self.row.extend(["".join(self.cell).strip()]*self.span);self.cell=None;self.span=1
         elif tag=="tr" and self.row is not None and self.table is not None:
             if self.cell is not None:self.invalid=True
             self.table.append(self.row);self.row=None
         elif tag=="table" and self.table is not None:
             if self.row is not None or self.cell is not None:self.invalid=True
-            self.tables.append(self.table);self.table=None
+            self.tables.append((self.table,self.grouped));self.table=None
 
 def reconstruct_html(blocks,report_specimen):
     rows=[];issues=[]
@@ -118,13 +125,15 @@ def reconstruct_html(blocks,report_specimen):
         parser=StrictTable();parser.feed(b["text"]);parser.close()
         if parser.invalid or parser.table is not None:
             issues.append("unsupported_html_table_geometry");continue
-        for table in parser.tables:
-            if not table or len(table)>301:issues.append("html_table_size");continue
-            h=header_map(table[0])
+        for table,grouped in parser.tables:
+            if not table or len(table)>302:issues.append("html_table_size");continue
+            header_index=1 if grouped else 0
+            if grouped and (len(table)<2 or len(table[0])!=len(table[1])):issues.append("unsupported_html_header");continue
+            h=header_map(table[header_index])
             if not h:issues.append("unsupported_html_header");continue
-            for index,cells in enumerate(table[1:],1):
-                if cells==table[0]:continue
-                if len(cells)!=len(table[0]) or not cells[h["name"]]:
+            for index,cells in enumerate(table[header_index+1:],header_index+1):
+                if cells==table[header_index]:continue
+                if len(cells)!=len(table[header_index]) or not cells[h["name"]]:
                     issues.append("table_column_count_mismatch");continue
                 data={k:cells[i] for k,i in h.items()}
                 rows.append({"name":data["name"],"rawValue":data["rawValue"],"rawUnit":data["rawUnit"],"reference":data.get("reference",""),"flag":data.get("flag",""),"specimen":SPECIMENS.get(data.get("specimen",report_specimen or ""),"unknown"),"evidenceBlockIds":[b["id"]],"tableRow":{"blockId":b["id"],"lineIndex":index,"columns":h,"cells":cells,"format":"html"}})

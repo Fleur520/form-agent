@@ -19,7 +19,8 @@ public class MedicalController {
     private final ObjectMapper mapper;
     private final ExtractionController ai;
     private final MedicalAccess access;
-    public MedicalController(JdbcTemplate db,ObjectMapper mapper,ExtractionController ai,MedicalAccess access){this.db=db;this.mapper=mapper;this.ai=ai;this.access=access;}
+    private final MedicalPolicyController policy;
+    public MedicalController(JdbcTemplate db,ObjectMapper mapper,ExtractionController ai,MedicalAccess access,MedicalPolicyController policy){this.db=db;this.mapper=mapper;this.ai=ai;this.access=access;this.policy=policy;}
     private ResponseStatusException err(HttpStatus status,String message){return new ResponseStatusException(status,message);}
     private String code(JsonNode body,String key){
         String value=body.path(key).asText("");
@@ -66,9 +67,11 @@ public class MedicalController {
         if(!body.path("syntheticConfirmed").asBoolean(false))throw err(HttpStatus.FORBIDDEN,"Synthetic data confirmation required");
         UUID subjectId=uuid(body,"subjectId");
         access.requireSubject(subjectId);
+        policy.checkSubject(subjectId);
         String subject=one(db.queryForList("SELECT code FROM medical_subject WHERE id=?",subjectId)).get("code").toString();
         String text=body.path("documentText").asText("");
         String image=body.path("imageDataUri").asText("");
+        if(MedicalInputScreen.hasIdentifiers(text))throw err(HttpStatus.FORBIDDEN,"Potential identifier; synthetic data only");
         if(text.length()>80000||image.length()>14_000_000||text.isBlank()==image.isBlank())throw err(HttpStatus.BAD_REQUEST,"Exactly one bounded source required");
         String hash;
         try{hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((image.isBlank()?text:image).getBytes(StandardCharsets.UTF_8)));}

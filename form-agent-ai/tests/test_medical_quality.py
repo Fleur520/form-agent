@@ -69,3 +69,12 @@ def test_maas_bbox_candidate():
     assert from_glm_ocr(payload)[0]["bboxHint"]["roi"]==[.1,.1,.5,.2]
     payload["data_info"]={}
     assert from_glm_ocr(payload)[0]["bboxHint"] is None
+
+
+def test_explicit_grouped_header_only():
+    from form_agent.medical_layout import reconstruct_html
+    text="<table><tr><th colspan='3'>检验结果</th></tr><tr><th>项目</th><th>结果</th><th>单位</th></tr><tr><td>CREA</td><td>1.2</td><td>mg/dL</td></tr></table>"
+    rows,issues=reconstruct_html([{"id":"b","text":text}],"serum")
+    assert not issues and rows[0]["rawValue"]=="1.2"
+    rows,issues=reconstruct_html([{"id":"b","text":text.replace("<td>CREA","<td colspan='2'>CREA")}],"serum")
+    assert not rows and issues

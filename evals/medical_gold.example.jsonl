@@ -1,0 +1,1 @@
+{"id":"synthetic-example-01","subjectCode":"DEMO01","documentText":"检验报告\nSubject: DEMO01\nReport: R001\nCollected: 2026-12-01T08:30:00\nSpecimen: serum\nCREA | 1.2 | mg/dL | | | serum","expected":[{"conceptCode":"CREATININE_SERUM","value":"106.08","unit":"μmol/L","comparator":"="}],"expectedIdentityBlock":false}

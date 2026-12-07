@@ -17,8 +17,9 @@ public class MedicalQualityController {
     private final JdbcTemplate db;
     private final ObjectMapper mapper;
     private final TransactionTemplate tx;
-    public MedicalQualityController(MedicalController medical,ExtractionController ai,JdbcTemplate db,ObjectMapper mapper,PlatformTransactionManager tm){
-        this.medical=medical;this.ai=ai;this.db=db;this.mapper=mapper;this.tx=new TransactionTemplate(tm);
+    private final MedicalPolicyController policy;
+    public MedicalQualityController(MedicalController medical,ExtractionController ai,JdbcTemplate db,ObjectMapper mapper,PlatformTransactionManager tm,MedicalPolicyController policy){
+        this.medical=medical;this.ai=ai;this.db=db;this.mapper=mapper;this.tx=new TransactionTemplate(tm);this.policy=policy;
     }
     private ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
     private ResponseStatusException conflict(String m){return new ResponseStatusException(HttpStatus.CONFLICT,m);}
@@ -52,6 +53,7 @@ public class MedicalQualityController {
         if(!b.path("confirmed").asBoolean(false))throw bad("Confirm synthetic paid review");
         var report=medical.report(id);
         if(!"REVIEW".equals(report.get("status")))throw conflict("Report not pending review");
+        policy.checkSubject((UUID)report.get("subject_id"));
         JsonNode row=findRow((JsonNode)report.get("analysis"),rowId);
         ObjectNode request=pageRequest(id,b);request.set("roi",b.path("roi"));
         request.put("fieldName",row.path("name").asText()).put("confirmed",true);

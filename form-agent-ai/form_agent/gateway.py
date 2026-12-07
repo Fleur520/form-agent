@@ -2,6 +2,8 @@ import os
 import json
 import httpx
 import threading
+import time
+from .usage import record
 
 # Bound simultaneous cloud requests within this process; multiple replicas need shared limits.
 _GATE = threading.BoundedSemaphore(max(1,min(16,int(os.getenv("GLM_MAX_CONCURRENCY","4")))))
@@ -18,10 +20,13 @@ class GlmGateway:
         # Do not log requests, response text or credentials. No implicit paid retries.
         if not _GATE.acquire(timeout=30):
             raise ValueError("Model concurrency limit reached")
+        started=time.monotonic();response=None;ok=False
         try:
-            return self._send(endpoint, payload)
+            response=self._send(endpoint,payload);ok=True
+            return response
         finally:
             _GATE.release()
+            record(endpoint,payload.get('model','unknown'),ok,int((time.monotonic()-started)*1000),response)
 
     def _send(self, endpoint, payload):
         with httpx.Client(timeout=httpx.Timeout(120.0, connect=10.0), follow_redirects=False) as client:

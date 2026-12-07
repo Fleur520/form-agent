@@ -19,6 +19,7 @@ jobs:
         working-directory: form-agent-ai
       - run: python evals/regression.py
       - run: python evals/medical_benchmark.py
+      - run: python evals/medical_gold.py evals/medical_gold.example.jsonl
   java:
     runs-on: ubuntu-latest
     steps:
@@ -64,6 +65,7 @@ jobs:
       - run: python scripts/medical-smoke.py
       - run: python scripts/medical-crf-smoke.py
       - run: python scripts/medical-quality-smoke.py
+      - run: python scripts/medical-load.py --confirm-mock --batches 10 --workers 4
       - name: Verify actual HTTP authorization
         env:
           FORMAGENT_AUTH_ENABLED: 'true'
@@ -80,6 +82,7 @@ jobs:
           done
           python scripts/auth-smoke.py
           python scripts/medical-access-smoke.py
+          python scripts/medical-policy-smoke.py
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()

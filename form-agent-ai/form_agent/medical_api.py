@@ -3,6 +3,7 @@ import base64
 import binascii
 from .ocr_cache import parse_cached
 import re
+from .privacy import has_identifiers
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from .medical import analyze,dictionary,VERSION
@@ -31,7 +32,7 @@ def extract_medical(request:MedicalRequest):
     if mode=="live" and os.getenv("MEDICAL_SYNTHETIC_CLOUD_ALLOWED","false").lower()!="true":
         raise HTTPException(403,"Medical cloud calls disabled")
     # Conservative reject obvious identifiers; not a sufficient de-identification algorithm.
-    if re.search(r"(?:身份证|身份证号|患者姓名|姓名|手机号|联系电话)\s*[:：]\s*\S+|\b\d{17}[\dXx]\b",request.documentText):
+    if has_identifiers(request.documentText):
         raise HTTPException(403,"Potential identifying data; use synthetic samples only")
     try:
         if bool(request.documentText.strip())==bool(request.imageDataUri):
@@ -45,7 +46,7 @@ def extract_medical(request:MedicalRequest):
             if len(data)>10_000_000 or not data.startswith(signatures[header]):raise ValueError("Invalid file")
             blocks,_=parse_cached(GlmGateway(),request.imageDataUri)
             # This happens AFTER OCR transmission; operator must confirm synthetic source before upload.
-            if re.search(r"(?:身份证|患者姓名|姓名|手机号|联系电话)\s*[:：]\s*\S+|\b\d{17}[\dXx]\b","\n".join(b["text"] for b in blocks)):
+            if has_identifiers("\n".join(b["text"] for b in blocks)):
                 raise HTTPException(403,"Potential identifiers in OCR result")
         else:blocks=from_text(request.documentText)
         return analyze(blocks,request.subjectCode,mode)

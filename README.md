@@ -1,4 +1,4 @@
-# FormAgent V1.4 Medical Intelligence RC
+# FormAgent V1.5 Medical Readiness RC
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
@@ -40,3 +40,6 @@ See [medical scope and limitations](docs/v1.1-medical.md). Medical workspace acc
 
 ## V1.4 medical security and intelligence
 [Scope, setup and limitations](docs/v1.4-medical.md). Named medical accounts and project grants (admin API), OCR candidate localization, flat HTML tables, confirmed PDF split and synthetic regression. No real patient data.
+
+## V1.5 readiness
+[Medical governance, evaluation and release gates](docs/v1.5-medical-readiness.md). Auth-enabled admin UI, project synthetic cloud policy, temporary batch copy cleanup, provider usage telemetry, independent manifest evaluator and bounded mock load test. Synthetic-only; real patient data and production use prohibited.

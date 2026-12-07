@@ -19,12 +19,13 @@ public class MedicalBatchController {
     private final ObjectMapper mapper;
     private final MedicalController medical;
     private final MedicalAccess access;
+    private final MedicalPolicyController policy;
     private final ExecutorService pool=Executors.newFixedThreadPool(2);
     private final Semaphore slots=new Semaphore(2);
     private final boolean enabled;
     private record Claim(UUID id, UUID subject, long fence, String source){}
-    public MedicalBatchController(JdbcTemplate db,ObjectMapper mapper,MedicalController medical,Environment env,MedicalAccess access){
-        this.db=db;this.mapper=mapper;this.medical=medical;this.access=access;this.enabled=env.getProperty("formagent.worker.enabled",Boolean.class,true);
+    public MedicalBatchController(JdbcTemplate db,ObjectMapper mapper,MedicalController medical,Environment env,MedicalAccess access,MedicalPolicyController policy){
+        this.db=db;this.mapper=mapper;this.medical=medical;this.access=access;this.policy=policy;this.enabled=env.getProperty("formagent.worker.enabled",Boolean.class,true);
     }
     private ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
     @PostMapping
@@ -34,6 +35,7 @@ public class MedicalBatchController {
         UUID subject,batch;
         try{subject=UUID.fromString(body.path("subjectId").asText());batch=UUID.fromString(body.path("batchId").asText());}catch(Exception e){throw bad("Subject and batch UUID required");}
         access.requireSubject(subject);
+        policy.checkSubject(subject);
         JsonNode sources=body.path("sources");
         if(!sources.isArray()||sources.isEmpty()||sources.size()>10)throw bad("1-10 sources per batch");
         long total=0;
@@ -44,13 +46,14 @@ public class MedicalBatchController {
             String text=src.path("documentText").asText(""), image=src.path("imageDataUri").asText("");
             total+=text.length()+image.length();
             if(text.length()>80000||image.length()>14_000_000||total>14_500_000||text.isBlank()==image.isBlank())throw bad("Invalid batch source or total size");
-            if(text.matches("(?s).*(?:身份证|患者姓名|姓名|手机号|联系电话)\\s*[:：]\\s*\\S+.*")||text.matches("(?s).*\\b\\d{17}[\\dXx]\\b.*"))
+            if(MedicalInputScreen.hasIdentifiers(text))
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Potential identifier; synthetic data only");
         }
         if(db.queryForObject("SELECT count(*) FROM medical_subject WHERE id=?",Long.class,subject)!=1L)throw bad("Unknown subject");
         if(db.update("INSERT INTO medical_batch(id,subject_id) VALUES(?,?) ON CONFLICT DO NOTHING",batch,subject)!=1){
             var existing=get(batch);
             if(!subject.equals(existing.get("subject_id")))throw bad("Batch identity conflict");
+            if(db.queryForObject("SELECT count(*) FROM medical_batch_item WHERE batch_id=? AND source_purged_at IS NOT NULL",Long.class,batch)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Batch payload retention expired; use a new batch ID");
             var stored=db.queryForList("SELECT source_json::text AS source FROM medical_batch_item WHERE batch_id=? ORDER BY ordinal",batch);
             if(stored.size()!=sources.size())throw bad("Batch content conflict");
             for(int i=0;i<stored.size();i++)try{if(!mapper.readTree(stored.get(i).get("source").toString()).equals(sources.get(i)))throw bad("Batch content conflict");}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
@@ -64,7 +67,7 @@ public class MedicalBatchController {
         var r=db.queryForList("SELECT id,subject_id,created_at FROM medical_batch WHERE id=?",id);
         if(r.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var result=new LinkedHashMap<>(r.getFirst());
-        result.put("items",db.queryForList("SELECT id,ordinal,status,report_id,error FROM medical_batch_item WHERE batch_id=? ORDER BY ordinal",id));
+        result.put("items",db.queryForList("SELECT id,ordinal,status,report_id,error,source_purged_at FROM medical_batch_item WHERE batch_id=? ORDER BY ordinal",id));
         var lineage=db.queryForList("SELECT parent_report_id,groups_json::text AS groups_json FROM medical_split_lineage WHERE batch_id=?",id);
         if(!lineage.isEmpty())result.put("splitLineage",lineage.getFirst());
         return result;

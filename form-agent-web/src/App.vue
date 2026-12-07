@@ -216,7 +216,7 @@ function navigate(id:typeof step.value){if(id!=='review'){eventSource?.close();e
       <div class="side-bottom">全 GLM · Schema 驱动<br><small>仅限开发测试 / 脱敏数据</small></div>
     </aside>
     <main>
-      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">V1.3 Medical Quality RC · 本地工作台</span></header>
+      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">V1.4 Medical Intelligence RC · 本地工作台</span></header>
       <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="message"/>
       <el-alert v-if="notice" :title="notice" type="success" show-icon :closable="false" class="message"/>
       <MedicalWorkspace v-if="step==='medical'"/>

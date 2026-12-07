@@ -44,3 +44,28 @@ def test_markdown_text_blocks():
     report=analyze(blocks,"S01")
     assert report["observations"][0]["rawValue"]=="1.2"
     assert report["observations"][0]["normalized"]["value"]=="106.08"
+
+
+def test_flat_html_and_spans():
+    from form_agent.medical_layout import reconstruct_html
+    text="<table><tr><th>项目</th><th>结果</th><th>单位</th></tr><tr><td>CREA</td><td>1.2</td><td>mg/dL</td></tr></table>"
+    rows,issues=reconstruct_html([{"id":"b1","text":text}],"serum")
+    assert not issues and rows[0]["rawValue"]=="1.2"
+    rows,issues=reconstruct_html([{"id":"b1","text":text.replace("<td>CREA","<td rowspan='2'>CREA")}],"serum")
+    assert not rows and issues
+
+def test_pdf_split():
+    from form_agent.medical_review import split_pdf
+    b=io.BytesIO();im=Image.new("RGB",(100,100));im.save(b,format="PDF",save_all=True,append_images=[im])
+    source="data:application/pdf;base64,"+base64.b64encode(b.getvalue()).decode()
+    parts=split_pdf(source,[[1],[2]])
+    assert len(parts)==2 and all(render(p["imageDataUri"],1)[1]==1 for p in parts)
+    with pytest.raises(ValueError):split_pdf(source,[[1],[1]])
+
+
+def test_maas_bbox_candidate():
+    from form_agent.document import from_glm_ocr
+    payload={"data_info":{"pages":[{"width":2000,"height":3000}]},"layout_details":[[{"content":"CREA","bbox_2d":[200,300,1000,600]}]]}
+    assert from_glm_ocr(payload)[0]["bboxHint"]["roi"]==[.1,.1,.5,.2]
+    payload["data_info"]={}
+    assert from_glm_ocr(payload)[0]["bboxHint"] is None

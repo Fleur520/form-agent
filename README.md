@@ -1,4 +1,4 @@
-# FormAgent V1.3 Medical Quality RC
+# FormAgent V1.4 Medical Intelligence RC
 
 全 GLM 智能文档结构化与动态表单平台：Vue3 / Spring Boot / FastAPI / LangGraph / PostgreSQL。
 
@@ -37,3 +37,6 @@ See [medical scope and limitations](docs/v1.1-medical.md). Medical workspace acc
 
 ## Medical Quality Engine
 [Quality scope and remaining gates](docs/v1.3-medical-quality.md): local PDF/image preview, manual ROI crop, independent GLM visual suggestion, table reconstruction and audited corrections. Mock quality test: `python scripts/medical-quality-smoke.py`. Synthetic only.
+
+## V1.4 medical security and intelligence
+[Scope, setup and limitations](docs/v1.4-medical.md). Named medical accounts and project grants (admin API), OCR candidate localization, flat HTML tables, confirmed PDF split and synthetic regression. No real patient data.

@@ -9,7 +9,7 @@ from .compiler import canonical
 from .medical_profiles import LAB_SYSTEM,LAB_PROFILE,LAB_PROFILE_VERSION
 from jsonschema import Draft202012Validator
 
-VERSION="medical-lab-v1.3.0"
+VERSION="medical-lab-v1.4.0"
 # Internal concept identifiers, NOT LOINC/ICD codes. Conversion factors require clinical validation.
 CONCEPTS={
  "WBC":("白细胞计数",["WBC","白细胞","白细胞计数"],"10^9/L",["whole_blood"]),
@@ -28,6 +28,14 @@ CONCEPTS={
  "URINE_PROTEIN":("尿蛋白",["尿蛋白","PRO","Protein"],None,["urine"]),
  "URINE_GLUCOSE":("尿糖",["尿糖","UGLU"],None,["urine"]),
  "UACR":("尿白蛋白肌酐比",["UACR","ACR","尿白蛋白肌酐比"],"mg/g",["urine"]),
+ "ALT":("丙氨酸氨基转移酶",["ALT","丙氨酸氨基转移酶","谷丙转氨酶"],"U/L",["serum","plasma"]),
+ "AST":("天门冬氨酸氨基转移酶",["AST","天门冬氨酸氨基转移酶","谷草转氨酶"],"U/L",["serum","plasma"]),
+ "ALB":("白蛋白",["ALB","白蛋白"],"g/L",["serum","plasma"]),
+ "TP":("总蛋白",["TP","总蛋白"],"g/L",["serum","plasma"]),
+ "CL":("氯",["Cl","Cl-","血氯"],"mmol/L",["serum","plasma"]),
+ "CA_TOTAL":("总钙",["总钙","Total calcium"],"mmol/L",["serum","plasma"]),
+ "PHOSPHATE":("无机磷",["无机磷","PHOS"],"mmol/L",["serum","plasma"]),
+ "HCT":("红细胞压积",["HCT","红细胞压积"],"%",["whole_blood"]),
 }
 def key(v):
     return unicodedata.normalize("NFKC",v or "").strip().casefold().replace(" ","").replace("μ","u").replace("µ","u")
@@ -150,8 +158,10 @@ def analyze(blocks,subject_code,mode="mock"):
         datetime.fromisoformat(observed)
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:[T ].+)?",observed):raise ValueError()
     except ValueError:issues.append("observation_time_missing_or_invalid")
-    from .medical_layout import reconstruct,page_groups
+    from .medical_layout import reconstruct,reconstruct_html,page_groups
     structured,layout_issues=reconstruct(blocks,meta["specimen"]["value"])
+    html_rows,html_issues=reconstruct_html(blocks,meta["specimen"]["value"])
+    structured.extend(html_rows);layout_issues.extend(html_issues)
     # Live model remains primary: structured rows are supplemental evidence, never silently replace uncovered tables.
     rows=(model_rows(blocks) if mode=="live" else (structured or parse_rows(blocks))) if category=="laboratory" else []
     if layout_issues:issues.extend(layout_issues)

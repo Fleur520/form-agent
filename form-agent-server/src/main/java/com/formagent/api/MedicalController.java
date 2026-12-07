@@ -18,7 +18,8 @@ public class MedicalController {
     private final JdbcTemplate db;
     private final ObjectMapper mapper;
     private final ExtractionController ai;
-    public MedicalController(JdbcTemplate db,ObjectMapper mapper,ExtractionController ai){this.db=db;this.mapper=mapper;this.ai=ai;}
+    private final MedicalAccess access;
+    public MedicalController(JdbcTemplate db,ObjectMapper mapper,ExtractionController ai,MedicalAccess access){this.db=db;this.mapper=mapper;this.ai=ai;this.access=access;}
     private ResponseStatusException err(HttpStatus status,String message){return new ResponseStatusException(status,message);}
     private String code(JsonNode body,String key){
         String value=body.path(key).asText("");
@@ -34,7 +35,7 @@ public class MedicalController {
     private Map<String,Object> one(List<Map<String,Object>> rows){if(rows.isEmpty())throw err(HttpStatus.NOT_FOUND,"Record not found");return rows.getFirst();}
     private JsonNode json(Object raw){try{return mapper.readTree(String.valueOf(raw));}catch(Exception ex){throw new IllegalStateException("Invalid stored JSON",ex);}}
     @GetMapping("/projects")
-    public List<Map<String,Object>> projects(){return db.queryForList("SELECT id,code,name FROM medical_project ORDER BY code LIMIT 200");}
+    public List<Map<String,Object>> projects(){return access.projects();}
     @PostMapping("/projects")
     public Map<String,Object> project(@RequestBody JsonNode body){
         UUID id=UUID.randomUUID();
@@ -64,6 +65,7 @@ public class MedicalController {
     public Map<String,Object> analyze(@RequestBody JsonNode body){
         if(!body.path("syntheticConfirmed").asBoolean(false))throw err(HttpStatus.FORBIDDEN,"Synthetic data confirmation required");
         UUID subjectId=uuid(body,"subjectId");
+        access.requireSubject(subjectId);
         String subject=one(db.queryForList("SELECT code FROM medical_subject WHERE id=?",subjectId)).get("code").toString();
         String text=body.path("documentText").asText("");
         String image=body.path("imageDataUri").asText("");

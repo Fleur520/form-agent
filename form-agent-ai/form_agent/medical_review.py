@@ -88,3 +88,39 @@ class Correction(BaseModel):
 @router.post("/normalize")
 def normalize_correction(request:Correction):
     return normalize(request.name,request.rawValue,request.rawUnit,request.specimen)
+
+
+class SplitRequest(BaseModel):
+    source:str=Field(max_length=14_000_000)
+    groups:list[list[int]]=Field(min_length=1,max_length=10)
+
+def split_pdf(source,groups):
+    header,sep,data=source.partition(",")
+    if not sep or header!="data:application/pdf;base64":raise ValueError("PDF only")
+    binary=base64.b64decode(data,validate=True)
+    if len(binary)>10_000_000 or not binary.startswith(b"%PDF-"):raise ValueError("Invalid PDF")
+    doc=pdfium.PdfDocument(binary)
+    try:
+        if not 1<=len(doc)<=100:raise ValueError("Page count limit")
+        flat=[p for group in groups for p in group]
+        if not flat or len(set(flat))!=len(flat) or any(p<1 or p>len(doc) for p in flat):raise ValueError("Overlapping or invalid pages")
+        if any(not group or group!=list(range(group[0],group[-1]+1)) for group in groups):raise ValueError("Contiguous ordered groups required")
+        result=[];total=0
+        for group in groups:
+            child=pdfium.PdfDocument.new()
+            try:
+                child.import_pages(doc,pages=[p-1 for p in group])
+                buf=io.BytesIO();child.save(buf)
+                raw=buf.getvalue()
+                encoded="data:application/pdf;base64,"+base64.b64encode(raw).decode()
+                total+=len(encoded)
+                if len(raw)>10_000_000 or total>14_000_000:raise ValueError("Split output too large")
+                result.append({"pages":group,"imageDataUri":encoded})
+            finally:child.close()
+        return result
+    finally:doc.close()
+
+@router.post("/split")
+def split(request:SplitRequest):
+    try:return {"parts":split_pdf(request.source,request.groups)}
+    except Exception:raise HTTPException(422,"Invalid split groups or PDF size") from None

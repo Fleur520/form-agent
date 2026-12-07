@@ -18,12 +18,13 @@ public class MedicalBatchController {
     private final JdbcTemplate db;
     private final ObjectMapper mapper;
     private final MedicalController medical;
+    private final MedicalAccess access;
     private final ExecutorService pool=Executors.newFixedThreadPool(2);
     private final Semaphore slots=new Semaphore(2);
     private final boolean enabled;
     private record Claim(UUID id, UUID subject, long fence, String source){}
-    public MedicalBatchController(JdbcTemplate db,ObjectMapper mapper,MedicalController medical,Environment env){
-        this.db=db;this.mapper=mapper;this.medical=medical;this.enabled=env.getProperty("formagent.worker.enabled",Boolean.class,true);
+    public MedicalBatchController(JdbcTemplate db,ObjectMapper mapper,MedicalController medical,Environment env,MedicalAccess access){
+        this.db=db;this.mapper=mapper;this.medical=medical;this.access=access;this.enabled=env.getProperty("formagent.worker.enabled",Boolean.class,true);
     }
     private ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
     @PostMapping
@@ -32,6 +33,7 @@ public class MedicalBatchController {
         if(!body.path("syntheticConfirmed").asBoolean(false))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Synthetic data only");
         UUID subject,batch;
         try{subject=UUID.fromString(body.path("subjectId").asText());batch=UUID.fromString(body.path("batchId").asText());}catch(Exception e){throw bad("Subject and batch UUID required");}
+        access.requireSubject(subject);
         JsonNode sources=body.path("sources");
         if(!sources.isArray()||sources.isEmpty()||sources.size()>10)throw bad("1-10 sources per batch");
         long total=0;
@@ -63,6 +65,8 @@ public class MedicalBatchController {
         if(r.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var result=new LinkedHashMap<>(r.getFirst());
         result.put("items",db.queryForList("SELECT id,ordinal,status,report_id,error FROM medical_batch_item WHERE batch_id=? ORDER BY ordinal",id));
+        var lineage=db.queryForList("SELECT parent_report_id,groups_json::text AS groups_json FROM medical_split_lineage WHERE batch_id=?",id);
+        if(!lineage.isEmpty())result.put("splitLineage",lineage.getFirst());
         return result;
     }
     @GetMapping("/subjects/{id}")

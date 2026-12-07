@@ -143,3 +143,22 @@ CREATE TABLE IF NOT EXISTS medical_visual_review (
  row_id varchar(64) NOT NULL, result_json jsonb NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS medical_account (
+ username varchar(64) PRIMARY KEY,
+ role varchar(16) NOT NULL CHECK(role IN ('collector','reviewer','viewer')),
+ password_hash varchar(200) NOT NULL, enabled boolean NOT NULL DEFAULT true,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS medical_project_member (
+ project_id uuid NOT NULL REFERENCES medical_project(id),
+ username varchar(64) NOT NULL REFERENCES medical_account(username),
+ PRIMARY KEY(project_id,username)
+);
+CREATE INDEX IF NOT EXISTS idx_medical_member_user ON medical_project_member(username);
+
+CREATE TABLE IF NOT EXISTS medical_split_lineage (
+ batch_id uuid PRIMARY KEY REFERENCES medical_batch(id),
+ parent_report_id uuid NOT NULL REFERENCES medical_report(id),
+ groups_json jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);

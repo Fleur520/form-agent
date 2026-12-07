@@ -2,7 +2,7 @@
 import { computed,onMounted,onUnmounted,ref } from 'vue'
 type Entity={id:string;code:string;name?:string}
 type Obs={rowId:string;name:string;rawValue:string;rawUnit:string;reference:string;flag:string;specimen:string;conceptCode:string|null;parsed:Record<string,unknown>;normalized:Record<string,unknown>|null;issues:string[];evidenceBlockIds:string[]}
-type Report={id:string;status:string;revision:number;report_code:string|null;observed_at:string|null;analysis:{documentType:string;issues:string[];observations:Obs[];metadata:Record<string,{value:string|null;candidates:string[]}>;evidence:{id:string;text:string;page:number|null;bbox:number[]|null}[];mode:string;ruleVersion:string;pageGroups?:{pages:number[];identity:(string|null)[];identityComplete:boolean}[]}}
+type Report={id:string;status:string;revision:number;report_code:string|null;observed_at:string|null;analysis:{documentType:string;issues:string[];observations:Obs[];metadata:Record<string,{value:string|null;candidates:string[]}>;evidence:{id:string;text:string;page:number|null;bbox:number[]|null;bboxHint?:{roi:number[];providerWidth:number;providerHeight:number;coordinateSpace:string}}[];mode:string;ruleVersion:string;pageGroups?:{pages:number[];identity:(string|null)[];identityComplete:boolean}[]}}
 type Summary={id:string;report_code:string|null;observed_at:string|null;status:string}
 type Timeline={reportId:string;reportCode:string;observedAt:string;observation:Obs}
 const projects=ref<Entity[]>([]),centers=ref<Entity[]>([]),subjects=ref<Entity[]>([])
@@ -57,12 +57,12 @@ async function exportProject(){await run(async()=>{
  if(!response.ok)throw new Error('导出失败')
  const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download='medical-'+projectId.value+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 })}
-const pageNo=ref(1),pageImage=ref<{image:string;pageCount:number;page:number}|null>(null)
+const pageNo=ref(1),pageImage=ref<{image:string;pageCount:number;page:number;width:number;height:number}|null>(null)
 const roi=ref<number[]|null>(null),startPoint=ref<number[]|null>(null),activeRow=ref('')
 const visual=ref<unknown>(null),qualityHistory=ref<unknown>(null)
 const correction=ref<{name:string;rawValue:string;rawUnit:string;specimen:string;reference:string;flag:string;reason:string}|null>(null)
-function resetQuality(){pageNo.value=1;pageImage.value=null;roi.value=null;startPoint.value=null;activeRow.value='';visual.value=null;correction.value=null;qualityHistory.value=null}
-async function loadPage(){await run(async()=>{if(!report.value)return;pageImage.value=await api<{image:string;pageCount:number;page:number}>('/reports/'+report.value.id+'/page','POST',{page:pageNo.value});roi.value=null;startPoint.value=null;visual.value=null})}
+function resetQuality(){splitInput.value='';pageNo.value=1;pageImage.value=null;roi.value=null;startPoint.value=null;activeRow.value='';visual.value=null;correction.value=null;qualityHistory.value=null}
+async function loadPage(){await run(async()=>{if(!report.value)return;pageImage.value=await api<{image:string;pageCount:number;page:number;width:number;height:number}>('/reports/'+report.value.id+'/page','POST',{page:pageNo.value});roi.value=null;startPoint.value=null;visual.value=null})}
 function point(e:PointerEvent){const r=(e.currentTarget as HTMLElement).getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]}
 function beginRegion(e:PointerEvent){if(e.button!==0)return;startPoint.value=point(e);roi.value=null;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}
 function moveRegion(e:PointerEvent){if(!startPoint.value)return;const [x,y]=point(e),[sx,sy]=startPoint.value;roi.value=[Math.min(x,sx),Math.min(y,sy),Math.max(x,sx),Math.max(y,sy)]}
@@ -71,6 +71,26 @@ function chooseRow(o:Obs){activeRow.value=o.rowId;selectedEvidence.value=o.evide
 async function inspectCrop(){await run(async()=>{if(!report.value||!activeRow.value||!roi.value||!pageImage.value)throw new Error('先选择检验行和原图区域');if(!window.confirm('确认虚构数据并调用付费 GLM 视觉模型？'))return;visual.value=await api('/reports/'+report.value.id+'/rows/'+activeRow.value+'/crop-review','POST',{page:pageImage.value.page,roi:roi.value,confirmed:true})})}
 async function correctRow(){await run(async()=>{if(!report.value||!activeRow.value||!correction.value)return;if(!window.confirm('确认已人工核对原件并记录修正？'))return;const r=await api<Report>('/reports/'+report.value.id+'/rows/'+activeRow.value+'/correct','POST',{...correction.value,revision:report.value.revision,confirmed:true});setReport(r);notice.value='已重新标准化及质控，请重新审核'})}
 async function loadQualityHistory(){await run(async()=>{if(report.value)qualityHistory.value=await api('/reports/'+report.value.id+'/quality-history')})}
+const splitInput=ref('')
+async function splitBatch(){await run(async()=>{
+ if(!report.value||!synthetic.value)throw new Error('选择待审核 PDF 并确认虚构数据')
+ const groups=splitInput.value.split(';').map(g=>g.trim().split(',').map(p=>Number(p.trim())))
+ if(!groups.length||groups.some(g=>g.some(p=>!Number.isInteger(p)||p<1)))throw new Error('请输入页组，例如 1,2;3;4,5')
+ if(!window.confirm('确认每组页码属于当前虚构受试者？拆分后会加入采集队列，live 模式可能付费。'))return
+ batch.value=await api<Batch>('/reports/'+report.value.id+'/split-batch','POST',{groups,confirmed:true,syntheticConfirmed:true})
+ await loadResearch()
+})}
+async function locateEvidence(){await run(async()=>{
+ if(!report.value||!selectedEvidence.value.length)throw new Error('先选择证据')
+ const candidates=report.value.analysis.evidence.filter(b=>selectedEvidence.value.includes(b.id)&&b.bboxHint&&b.page)
+ if(candidates.length!==1)throw new Error('没有唯一可定位证据，使用人工选区')
+ const b=candidates[0],hint=b.bboxHint!
+ pageNo.value=b.page!
+ const pg=await api<{image:string;pageCount:number;page:number;width:number;height:number}>('/reports/'+report.value.id+'/page','POST',{page:pageNo.value})
+ pageImage.value=pg;roi.value=null
+ if(Math.abs((pg.width/pg.height)/(hint.providerWidth/hint.providerHeight)-1)>0.01)throw new Error('页面比例不一致，禁止自动高亮')
+ roi.value=hint.roi.slice();notice.value='OCR 候选区域已定位，请人工核对方向与内容'
+})}
 const source=ref<{type:string;content:string}|null>(null)
 async function loadSource(){await run(async()=>{if(report.value)source.value=await api<{type:string;content:string}>('/reports/'+report.value.id+'/source')})}
 const sample='检验报告\nSubject: DEMO01\nReport: LAB001\nCollected: 2026-12-01T08:30:00\nSpecimen: serum\nCREA | 1.2 | mg/dL | 0.6-1.2 | H | serum\neGFR | >90 | mL/min/1.73m² | | | serum\nK | 4.3 | mmol/L | 3.5-5.3 | | serum'
@@ -123,15 +143,15 @@ onUnmounted(()=>{if(timer)clearInterval(timer)})
  <div><h3>检验结果</h3><div v-for="o in report.analysis.observations" :key="o.rowId" class="field-card">
  <strong>{{o.name}} · {{o.conceptCode||'未映射'}}</strong><p>原始：{{o.rawValue}} {{o.rawUnit}} ｜ {{o.reference}} ｜ {{o.flag}} ｜ {{o.specimen}}</p><p>标准化：{{display(o.normalized)}}</p><p v-if="o.issues.length" class="warn">{{o.issues.join(' / ')}}</p>
  <el-button size="small" @click="selectedEvidence=o.evidenceBlockIds">查看证据</el-button><el-button v-if="report.status==='REVIEW'" size="small" @click="chooseRow(o)">选中复核/修正</el-button><el-input v-if="o.issues.length&&report.status==='REVIEW'" v-model="notes[o.rowId]" placeholder="核对说明"/></div></div></div>
- <section v-if="report" class="field-card"><h3>原件分页与人工区域定位</h3><p>OCR 坐标未校准时不自动叠加。打开原件后拖选区域，使用与后端一致的归一化坐标。文本报告没有图像页。</p>
- <div class="actions"><el-input-number v-model="pageNo" :min="1" :max="pageImage?.pageCount||100"/><el-button :loading="busy" @click="loadPage">渲染原件页</el-button><el-button @click="loadQualityHistory">查看质控历史</el-button></div>
+ <section v-if="report" class="field-card"><h3>原件分页与人工区域定位</h3><p>仅在唯一证据有原始页面尺寸且渲染比例匹配时展示 OCR 候选位置，仍需人工核对。打开原件后拖选区域，使用与后端一致的归一化坐标。文本报告没有图像页。</p>
+ <div class="actions"><el-input-number v-model="pageNo" :min="1" :max="pageImage?.pageCount||100"/><el-button :loading="busy" @click="loadPage">渲染原件页</el-button><el-button :loading="busy" @click="locateEvidence">定位 OCR 候选区域</el-button><el-button @click="loadQualityHistory">查看质控历史</el-button></div>
  <div v-if="pageImage" class="roi-image" @pointerdown="beginRegion" @pointermove="moveRegion" @pointerup="endRegion" @pointercancel="startPoint=null"><img :src="pageImage.image" draggable="false" alt="虚构报告页"/><div v-if="roi" class="roi-box" :style="{left:roi[0]*100+'%',top:roi[1]*100+'%',width:(roi[2]-roi[0])*100+'%',height:(roi[3]-roi[1])*100+'%'}"/></div>
  <p v-if="pageImage">第 {{pageImage.page}} / {{pageImage.pageCount}} 页 · 当前行 {{activeRow||'未选择'}}</p>
  <el-button v-if="report.status==='REVIEW'" :disabled="!roi||!activeRow||!pageImage" :loading="busy" @click="inspectCrop">GLM 局部视觉复核（付费）</el-button>
  <pre v-if="visual" class="quality-json">{{JSON.stringify(visual,null,2)}}</pre>
  <div v-if="correction&&report.status==='REVIEW'" class="field-card"><h3>人工修正 {{activeRow}}</h3><div class="medical-grid"><label>项目<el-input v-model="correction.name"/></label><label>原始值<el-input v-model="correction.rawValue"/></label><label>原始单位<el-input v-model="correction.rawUnit"/></label><label>标本<el-select v-model="correction.specimen"><el-option v-for="s in ['serum','plasma','urine','whole_blood','unknown']" :key="s" :label="s" :value="s"/></el-select></label><label>参考范围<el-input v-model="correction.reference"/></label><label>原始异常标记<el-input v-model="correction.flag"/></label></div><el-input v-model="correction.reason" placeholder="必填：核对原件及修改原因"/><el-button :disabled="!correction.reason.trim()" :loading="busy" @click="correctRow">保存修正并重新质控</el-button></div>
  <pre v-if="qualityHistory" class="quality-json">{{JSON.stringify(qualityHistory,null,2)}}</pre>
- <div v-if="report.analysis.pageGroups?.length"><h3>分页拆分候选</h3><p v-for="(g,i) in report.analysis.pageGroups" :key="i">页 {{g.pages.join(', ')}} · {{g.identity.join(' / ')}} · {{g.identityComplete?'身份候选完整':'身份未确认'}}（仅建议，不自动拆分入库）</p></div></section>
+ <div v-if="report.analysis.pageGroups?.length"><h3>分页拆分候选</h3><p v-for="(g,i) in report.analysis.pageGroups" :key="i">页 {{g.pages.join(', ')}} · {{g.identity.join(' / ')}} · {{g.identityComplete?'身份候选完整':'身份未确认'}}（仅建议，不自动拆分入库）</p><template v-if="report.status==='REVIEW'"><el-input v-model="splitInput" placeholder="人工确认页组：1,2;3;4,5"/><el-button :disabled="!synthetic||!splitInput" :loading="busy" @click="splitBatch">拆分 PDF 并加入采集批次</el-button></template></div></section>
  <p v-if="blocked">存在阻断项：行级错误可人工核对后修正；身份或报告级错误仍需重新分析。不能强制入库。</p>
  <template v-if="report.status==='REVIEW'"><el-checkbox v-model="confirmed">已逐项核对身份、时间、原文结果、单位及行归属</el-checkbox><div class="actions"><el-button type="primary" :loading="busy" :disabled="blocked||!confirmed" @click="approve">确认入库</el-button></div></template></section>
  <section class="panel"><h2>报告记录</h2><el-table :data="reports"><el-table-column prop="report_code" label="报告号"/><el-table-column prop="observed_at" label="检验时间"/><el-table-column prop="status" label="状态"/><el-table-column label="操作"><template #default="{row}"><el-button link @click="openReport(row.id)">查看</el-button></template></el-table-column></el-table></section>

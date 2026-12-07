@@ -18,6 +18,7 @@ jobs:
       - run: python -m pytest -q
         working-directory: form-agent-ai
       - run: python evals/regression.py
+      - run: python evals/medical_benchmark.py
   java:
     runs-on: ubuntu-latest
     steps:
@@ -78,6 +79,7 @@ jobs:
             sleep 2
           done
           python scripts/auth-smoke.py
+          python scripts/medical-access-smoke.py
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()

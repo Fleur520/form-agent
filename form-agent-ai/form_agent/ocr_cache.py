@@ -35,7 +35,7 @@ def _write_checkpoint(key,blocks):
         connection.execute("INSERT INTO ocr_checkpoint(cache_key,blocks_json) VALUES(%s,%s) ON CONFLICT(cache_key) DO UPDATE SET blocks_json=excluded.blocks_json,created_at=now()",(key,Jsonb(blocks)))
 
 def parse_cached(gateway, data_uri):
-    key = hashlib.sha256(("glm-ocr-adapter-v1\n"+gateway.base+"\n"+os.getenv("GLM_OCR_MODEL","glm-ocr")+"\n"+data_uri).encode()).hexdigest()
+    key = hashlib.sha256(("glm-ocr-adapter-v2\n"+gateway.base+"\n"+os.getenv("GLM_OCR_MODEL","glm-ocr")+"\n"+data_uri).encode()).hexdigest()
     with _lock:
         if key in _cache:
             timestamp,blocks=_cache[key]

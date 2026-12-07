@@ -1,5 +1,6 @@
 """Conservative Markdown table reconstruction. A row inherits a block reference, never an invented cell bbox."""
 import re
+from html.parser import HTMLParser
 from .medical import key
 
 HEADERS={
@@ -78,3 +79,53 @@ def page_groups(blocks):
             groups[-1]["pages"].append(p)
         else:groups.append({"pages":[p],"identity":list(identity),"requiresReview":True,"identityComplete":bool(complete)})
     return groups
+
+
+class StrictTable(HTMLParser):
+    """Flat HTML table only; reject spans, nesting and malformed cells instead of guessing."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tables=[];self.table=None;self.row=None;self.cell=None;self.invalid=False
+    def handle_starttag(self,tag,attrs):
+        if tag=="table":
+            if self.table is not None:self.invalid=True;return
+            self.table=[];return
+        if self.table is None:return
+        if tag=="tr":
+            if self.row is not None:self.invalid=True
+            self.row=[]
+        elif tag in ("td","th"):
+            if self.row is None or self.cell is not None:self.invalid=True;return
+            if any(k in ("rowspan","colspan") and v!="1" for k,v in attrs):self.invalid=True
+            self.cell=[]
+        elif tag=="br" and self.cell is not None:self.cell.append(" ")
+    def handle_data(self,data):
+        if self.cell is not None:self.cell.append(data)
+    def handle_endtag(self,tag):
+        if tag in ("td","th") and self.cell is not None and self.row is not None:
+            self.row.append("".join(self.cell).strip());self.cell=None
+        elif tag=="tr" and self.row is not None and self.table is not None:
+            if self.cell is not None:self.invalid=True
+            self.table.append(self.row);self.row=None
+        elif tag=="table" and self.table is not None:
+            if self.row is not None or self.cell is not None:self.invalid=True
+            self.tables.append(self.table);self.table=None
+
+def reconstruct_html(blocks,report_specimen):
+    rows=[];issues=[]
+    for b in blocks:
+        if not re.search(r"<table\b",b["text"],re.I):continue
+        parser=StrictTable();parser.feed(b["text"]);parser.close()
+        if parser.invalid or parser.table is not None:
+            issues.append("unsupported_html_table_geometry");continue
+        for table in parser.tables:
+            if not table or len(table)>301:issues.append("html_table_size");continue
+            h=header_map(table[0])
+            if not h:issues.append("unsupported_html_header");continue
+            for index,cells in enumerate(table[1:],1):
+                if cells==table[0]:continue
+                if len(cells)!=len(table[0]) or not cells[h["name"]]:
+                    issues.append("table_column_count_mismatch");continue
+                data={k:cells[i] for k,i in h.items()}
+                rows.append({"name":data["name"],"rawValue":data["rawValue"],"rawUnit":data["rawUnit"],"reference":data.get("reference",""),"flag":data.get("flag",""),"specimen":SPECIMENS.get(data.get("specimen",report_specimen or ""),"unknown"),"evidenceBlockIds":[b["id"]],"tableRow":{"blockId":b["id"],"lineIndex":index,"columns":h,"cells":cells,"format":"html"}})
+    return rows,list(dict.fromkeys(issues))

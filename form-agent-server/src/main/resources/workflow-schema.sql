@@ -49,3 +49,31 @@ CREATE TABLE IF NOT EXISTS vision_review (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_vision_task ON vision_review(task_id,created_at);
+
+-- V1.0 RC: additive workspace governance and source storage.
+CREATE TABLE IF NOT EXISTS form_draft (
+  id uuid PRIMARY KEY, revision bigint NOT NULL DEFAULT 1,
+  schema_json jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS document_blob (
+  sha256 varchar(64) PRIMARY KEY, content text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS access_audit (
+  id bigserial PRIMARY KEY, actor varchar(80) NOT NULL, method varchar(12) NOT NULL,
+  route varchar(200) NOT NULL, status integer NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON access_audit(created_at DESC);
+CREATE TABLE IF NOT EXISTS ocr_checkpoint (
+  cache_key varchar(64) PRIMARY KEY, blocks_json jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS task_result_checkpoint (
+  task_id uuid NOT NULL REFERENCES extraction_task(id),
+  fence bigint NOT NULL,
+  artifact_version varchar(80) NOT NULL,
+  result_json jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(task_id,fence)
+);

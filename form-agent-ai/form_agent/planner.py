@@ -11,7 +11,9 @@ def group_fields(fields, limit=12):
     explicit=OrderedDict()
     singles=[]
     for f in fields:
-        if f.get("group"):
+        if f.get("type")=="table" and not f.get("group"):
+            explicit["__table_"+f["code"]]=[f]
+        elif f.get("group"):
             explicit.setdefault(f["group"],[]).append(f)
         else:
             singles.append(f)
@@ -34,7 +36,7 @@ def extract_groups(artifact, blocks):
         # Conservative character ceiling, NOT a tokenizer or context-window guarantee.
         if len(canonical(messages))>180_000:
             raise ValueError("Document context too large; partition document before extraction")
-        result=GlmGateway().extract(messages,max_tokens=min(8192,max(2048,len(fields)*450)))
+        result=GlmGateway().extract(messages,max_tokens=min(8192,max(2048,sum(3000 if f.get("type")=="table" else 450 for f in fields))))
         Draft202012Validator(a["schema"]).validate(result)
         return result
     workers=max(1,min(4,int(os.getenv("GLM_GROUP_CONCURRENCY","2"))))

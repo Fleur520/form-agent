@@ -28,6 +28,20 @@ def mock_extract(fields, blocks):
     # Intentionally simple deterministic demo: only label/alias followed by colon.
     result = {}
     for field in fields:
+        if field.get("type")=="table":
+            rows=[]
+            # Explicit synthetic row format: tableCode|columnCode=value|columnCode=value
+            for block in blocks:
+                parts=block["text"].split("|")
+                if parts[0].strip()!=field["code"]: continue
+                pairs=dict(p.split("=",1) for p in parts[1:] if "=" in p)
+                row={}
+                for child in field["children"]:
+                    value=pairs.get(child["code"],"").strip()
+                    row[child["code"]]={"status":"found" if value else "missing","rawValue":value or None,"rawUnit":child.get("unit") if value else None,"evidenceBlockIds":[block["id"]] if value else []}
+                rows.append(row)
+            result[field["code"]]=rows
+            continue
         found = {"status": "missing", "rawValue": None, "rawUnit": None, "evidenceBlockIds": []}
         for block in blocks:
             for label in [field["label"], *field.get("aliases", [])]:

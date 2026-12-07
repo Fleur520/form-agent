@@ -20,7 +20,7 @@ app = FastAPI(title="FormAgent AI", version="0.4.0")
 class FieldConfig(BaseModel):
     code: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
     label: str = Field(min_length=1, max_length=200)
-    type: Literal["string", "decimal", "integer", "date", "enum"] = "string"
+    type: Literal["string", "decimal", "integer", "date", "enum", "table"] = "string"
     aliases: list[str] = Field(default_factory=list, max_length=30)
     options: list[str] = Field(default_factory=list, max_length=100)
     description: str = Field(default="", max_length=1000)
@@ -30,6 +30,7 @@ class FieldConfig(BaseModel):
     section: str = Field(default="",max_length=200)
     selectionStrategy: str = Field(default="",max_length=100)
     group: str = Field(default="",max_length=100)
+    children: list["FieldConfig"] = Field(default_factory=list,max_length=12)
 
 class ExtractionRequest(BaseModel):
     fields: list[FieldConfig] = Field(min_length=1, max_length=100)

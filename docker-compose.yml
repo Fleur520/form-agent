@@ -17,6 +17,10 @@ services:
     build: ./form-agent-ai
     environment:
       GLM_MODE: ${GLM_MODE:-mock}
+      OCR_DB_HOST: postgres
+      OCR_DB_NAME: ${POSTGRES_DB:-form_agent}
+      OCR_DB_USER: ${POSTGRES_USER:-form_agent}
+      OCR_DB_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only-change-me}
       GLM_BASE_URL: ${GLM_BASE_URL:-https://open.bigmodel.cn/api/paas/v4/}
       GLM_API_KEY: ${GLM_API_KEY:-}
       GLM_OCR_MODEL: ${GLM_OCR_MODEL:-glm-ocr}
@@ -34,6 +38,13 @@ services:
     build: ./form-agent-server
     environment:
       AI_BASE_URL: http://ai:8000
+      GLM_MODE: ${GLM_MODE:-mock}
+      FORMAGENT_AUTH_ENABLED: ${FORMAGENT_AUTH_ENABLED:-false}
+      FORMAGENT_ADMIN_PASSWORD: ${FORMAGENT_ADMIN_PASSWORD:-}
+      FORMAGENT_DESIGNER_PASSWORD: ${FORMAGENT_DESIGNER_PASSWORD:-}
+      FORMAGENT_COLLECTOR_PASSWORD: ${FORMAGENT_COLLECTOR_PASSWORD:-}
+      FORMAGENT_REVIEWER_PASSWORD: ${FORMAGENT_REVIEWER_PASSWORD:-}
+      FORMAGENT_VIEWER_PASSWORD: ${FORMAGENT_VIEWER_PASSWORD:-}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-form_agent}
       DB_USER: ${POSTGRES_USER:-form_agent}

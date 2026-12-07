@@ -20,3 +20,12 @@ formagent:
     enabled: ${WORKER_ENABLED:true}
     concurrency: ${WORKER_CONCURRENCY:2}
     poll-ms: ${WORKER_POLL_MS:1000}
+
+  auth:
+    enabled: ${FORMAGENT_AUTH_ENABLED:false}
+    model-mode: ${GLM_MODE:mock}
+    admin: ${FORMAGENT_ADMIN_PASSWORD:}
+    designer: ${FORMAGENT_DESIGNER_PASSWORD:}
+    collector: ${FORMAGENT_COLLECTOR_PASSWORD:}
+    reviewer: ${FORMAGENT_REVIEWER_PASSWORD:}
+    viewer: ${FORMAGENT_VIEWER_PASSWORD:}

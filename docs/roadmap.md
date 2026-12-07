@@ -14,3 +14,6 @@
 
 ## V0.4
 本次工程化增量范围及限制见 [v0.4.md](v0.4.md)。未实现的动态子表、持久化 checkpoint、SSE、认证与生产级存储列入后续开发，不能标记为已完成。
+
+## V1.0 RC
+Incremental development scope and remaining formal release gates: [v1.0.md](v1.0.md).

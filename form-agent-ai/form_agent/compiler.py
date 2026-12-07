@@ -33,7 +33,15 @@ def _compile(serialized, version):
              "else": {"properties": {"rawValue": {"type": "null"}, "rawUnit": {"type": "null"}}}}
         ]
     }
-    schema = {"type":"object","properties":{c:{"$ref":"#/$defs/field"} for c in codes},
+    def field_schema(field):
+        if field.get("type") != "table":
+            return {"$ref":"#/$defs/field"}
+        children=field.get("children") or []
+        child_codes=[x["code"] for x in children]
+        if not children or len(children)>12 or len(set(child_codes))!=len(children) or any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", k) for k in child_codes) or any(x.get("type")=="table" for x in children):
+            raise ValueError("Invalid table columns")
+        return {"type":"array","maxItems":100,"items":{"type":"object","required":child_codes,"additionalProperties":False,"properties":{k:{"$ref":"#/$defs/field"} for k in child_codes}}}
+    schema = {"type":"object","properties":{field["code"]:field_schema(field) for field in fields},
               "required":codes,"additionalProperties":False,"$defs":{"field":item}}
     Draft202012Validator.check_schema(schema)
     return {**config,"schema":schema,"promptVersion":version,

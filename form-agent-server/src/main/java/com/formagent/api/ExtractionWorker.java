@@ -65,25 +65,40 @@ public class ExtractionWorker {
         long begin=System.nanoTime();
         try {
             JsonNode schema=(JsonNode)workflow.form(claim.formId()).get("schema");
-            JsonNode input=mapper.readTree(claim.input());
+            JsonNode input=workflow.hydrateInput(mapper.readTree(claim.input()));
             ObjectNode request=mapper.createObjectNode();
             request.set("fields",schema.path("fields"));
             request.put("domain",schema.path("domain").asText(""));
             request.put("extraction_rules",schema.path("extractionRules").asText(""));
             request.put("document_text",input.path("documentText").asText(""));
             if(!input.path("imageDataUri").asText("").isBlank())request.set("image_data_uri",input.path("imageDataUri"));
+            // A validated result receipt and REVIEW transition share a single database transaction.
             var response=ai.extract(request.toString());
             if(!response.getStatusCode().is2xxSuccessful())throw new IllegalStateException("Upstream rejected request");
             JsonNode result=mapper.readTree(response.getBody());
             if(!(result instanceof ObjectNode obj)||!result.path("draft").isObject()||!result.path("evidence").isArray())
                 throw new IllegalStateException("Invalid AI response");
             obj.put("workerDurationMs",TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-begin));
-            finish(claim,"REVIEW",obj.toString());
+            checkpointAndFinish(claim,obj);
         }catch(Exception ex){
             ObjectNode error=mapper.createObjectNode().put("error","Extraction failed; inspect service and model configuration before retrying");
             error.put("workerDurationMs",TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-begin));
             finish(claim,"FAILED",error.toString());
         }
+    }
+    private void checkpointAndFinish(Claim c,ObjectNode result){
+        // One atomic SQL statement: record the completed stage and publish it to REVIEW together.
+        // If the lease has expired, no result or receipt is published.
+        db.update("""
+            WITH finished AS (
+              UPDATE extraction_task SET status='REVIEW',result_json=CAST(? AS jsonb),updated_at=now(),lease_until=NULL
+              WHERE id=? AND status='RUNNING' AND fence=? AND lease_until>now()
+              RETURNING id,fence,result_json
+            )
+            INSERT INTO task_result_checkpoint(task_id,fence,artifact_version,result_json)
+            SELECT id,fence,?,result_json FROM finished
+            ON CONFLICT(task_id,fence) DO NOTHING
+            """,result.toString(),c.id(),c.fence(),result.path("metrics").path("promptVersion").asText("unknown"));
     }
     private void finish(Claim c,String status,String result){
         // A late worker cannot overwrite an expired/reassigned task.

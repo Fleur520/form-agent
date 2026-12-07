@@ -9,6 +9,20 @@ def validate_draft(artifact, blocks, result):
     for field in artifact["fields"]:
         code = field["code"]
         row = result[code]
+        if field.get("type")=="table":
+            from .compiler import compile_form
+            child_artifact=compile_form(field["children"])
+            checked=[]
+            for record in row:
+                cells=validate_draft(child_artifact,blocks,record)
+                for child in field["children"]:
+                    cell=cells[child["code"]]
+                    if cell["status"]=="found":
+                        # Table row association needs human verification; labels may be in a separate header.
+                        cell["issues"].append("verify_table_row_association")
+                checked.append(cells)
+            draft[code]={"rows":checked,"issues":["verify_table_rows"],"reviewStatus":"PENDING"}
+            continue
         issues = []
         raw = row["rawValue"]
         ids = row["evidenceBlockIds"]

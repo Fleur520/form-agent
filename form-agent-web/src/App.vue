@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[];excludeKeywords?:string[];section?:string;selectionStrategy?:string;group?:string}
+type Field = {code:string; label:string; type:string; aliases:string[]; description:string; unit:string|null; required:boolean; options:string[];excludeKeywords?:string[];section?:string;selectionStrategy?:string;group?:string;children?:Field[]}
 type FormSchema = {formKey:string; name:string; fields:Field[];domain?:string;extractionRules?:string}
 type FormVersion = {id:string; version:number; schema:FormSchema; createdAt:string}
 type Evidence = {id:string; page:number|null; text:string; bbox:number[]|null}
-type Draft = {status:string;rawValue:string|null;rawUnit:string|null;evidenceBlockIds:string[];issues:string[];reviewStatus:string}
+type Draft = {status:string;rawValue:string|null;rawUnit:string|null;evidenceBlockIds:string[];issues:string[];reviewStatus:string;rows?:Record<string,Draft>[]}
 type Task = {id:string;formVersionId:string;status:string;attempts?:number;input:{documentText:string;imageDataUri:string;filename:string};result:{mode?:string;draft?:Record<string,Draft>;evidence?:Evidence[];error?:string;metrics?:{durationMs:number;ocrCacheHit:boolean;artifactHash:string;promptVersion:string}}|null;review:{values:Record<string,unknown>;audit:Record<string,unknown>;reviewedAt:string}|null}
 type Summary = {id:string;formName:string;formKey:string;version:number;status:string;createdAt:string}
 const sampleFields = ():Field[]=>[
@@ -14,6 +14,13 @@ const sampleFields = ():Field[]=>[
 ]
 const schema = ref<FormSchema>({formKey:'blood_count',name:'血常规采集表',fields:sampleFields()})
 const forms = ref<FormVersion[]>([])
+type SavedDraft={id:string;revision:number;schema:FormSchema;updatedAt:string}
+const savedDrafts=ref<SavedDraft[]>([])
+const draftId=ref('')
+const draftRevision=ref(0)
+async function listDrafts(){savedDrafts.value=await api<SavedDraft[]>('/drafts')}
+async function loadDraft(){await run(async()=>{if(!draftId.value)return;const d=await api<SavedDraft>('/drafts/'+draftId.value);schema.value=d.schema;draftRevision.value=d.revision;proposal.value=null;promptPreview.value=''})}
+async function saveDraft(){await run(async()=>{const d=await api<SavedDraft>(draftId.value&&draftRevision.value?'/drafts/'+draftId.value:'/drafts',draftId.value&&draftRevision.value?'PUT':'POST',{schema:schema.value,revision:draftRevision.value});draftId.value=d.id;draftRevision.value=d.revision;await listDrafts();notice.value='草稿已保存，修订 '+d.revision})}
 const selectedId = ref('')
 const chosenForm = computed(()=>forms.value.find(f=>f.id===selectedId.value))
 const activeForm = ref<FormVersion|null>(null)
@@ -46,6 +53,14 @@ const copilotHistory = ref<{role:string;content:string}[]>([])
 const proposal = ref<{proposalId:string;schema:FormSchema}|null>(null)
 const promptPreview = ref('')
 let pollTimer:ReturnType<typeof setInterval>|undefined
+let eventSource:EventSource|undefined
+function subscribeTask(id:string){
+  eventSource?.close();const source=new EventSource('/api/tasks/'+id+'/events');eventSource=source
+  source.addEventListener('status',event=>{const status=JSON.parse((event as MessageEvent).data).status;if(!['PENDING','RUNNING'].includes(status)){source.close();if(task.value?.id===id&&!busy.value)void run(async()=>{await openTask(id);await loadTasks()})}})
+  source.onerror=()=>source.close()
+}
+async function retryTask(){await run(async()=>{if(!task.value||!window.confirm('重新执行可能产生新的模型费用，确认重试？'))return;const id=task.value.id;await api('/tasks/'+id+'/retry','POST',{confirmed:true});await openTask(id)})}
+async function cancelTask(){await run(async()=>{if(!task.value)return;const id=task.value.id;await api('/tasks/'+id+'/cancel','POST');await openTask(id)})}
 async function sendCopilot(){await run(async()=>{
   if(!copilotInput.value.trim())throw new Error('请输入表单配置要求')
   if(!copilotSession.value){const s=await api<{id:string}>('/copilot/sessions','POST');copilotSession.value=s.id}
@@ -80,7 +95,7 @@ const diff = computed(()=>{
   for(const code of new Set([...old.keys(),...next.keys()])){
     const a=old.get(code),b=next.get(code)
     if(!a||!b){changes.push({path:code,before:a?JSON.stringify(a):'（新增）',after:b?JSON.stringify(b):'（删除）'});continue}
-    for(const key of ['label','type','aliases','description','unit','required','options','excludeKeywords','section','selectionStrategy','group'] as const){
+    for(const key of ['label','type','aliases','description','unit','required','options','excludeKeywords','section','selectionStrategy','group','children'] as const){
       const x=a[key]??'',y=b[key]??''
       if(JSON.stringify(x)!==JSON.stringify(y))changes.push({path:code+'.'+key,before:JSON.stringify(x),after:JSON.stringify(y)})
     }
@@ -113,7 +128,8 @@ onMounted(()=>{
     void run(async()=>{await openTask(id);await loadTasks()})
   },2500)
 })
-onUnmounted(()=>{if(pollTimer)clearInterval(pollTimer)})
+onUnmounted(()=>{if(pollTimer)clearInterval(pollTimer);eventSource?.close()})
+function addColumn(f:Field){if(!f.children)f.children=[];let i=f.children.length+1;while(f.children.some(c=>c.code==='col_'+i))i++;f.children.push({code:'col_'+i,label:'新列',type:'string',aliases:[],description:'',unit:null,required:false,options:[]})}
 function addField(){let i=schema.value.fields.length+1;while(schema.value.fields.some(f=>f.code==='field_'+i))i++;schema.value.fields.push({code:'field_'+i,label:'新字段',type:'string',aliases:[],description:'',unit:null,required:false,options:[]})}
 function moveField(i:number,d:number){const j=i+d;if(j<0||j>=schema.value.fields.length)return;const a=schema.value.fields;[a[i],a[j]]=[a[j],a[i]]}
 function editSelected(){if(chosenForm.value)schema.value=JSON.parse(JSON.stringify(chosenForm.value.schema))}
@@ -143,10 +159,16 @@ async function openTask(id:string){
   values.value={};notes.value={}
   for(const field of f.schema.fields){
     const stored=t.review?.values[field.code]
+    if(field.type==='table'){
+      const rows=t.status==='COMPLETED'?stored:(t.result?.draft?.[field.code]?.rows||[]).map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,v.rawValue])))
+      values.value[field.code]=JSON.stringify(rows??[],null,2);notes.value[field.code]='';continue
+    }
     values.value[field.code]=t.status==='COMPLETED'?(stored==null?'':String(stored)):(t.result?.draft?.[field.code]?.rawValue||'')
     notes.value[field.code]=''
   }
   step.value='review'
+  if(['PENDING','RUNNING'].includes(t.status)&&!eventSource)subscribeTask(id)
+  else if(!['PENDING','RUNNING'].includes(t.status)){eventSource?.close();eventSource=undefined}
 }
 async function extract(){await run(async()=>{
   if(!selectedId.value)throw new Error('请先发布并选择表单')
@@ -159,14 +181,15 @@ async function extract(){await run(async()=>{
   await openTask(t.id);await loadTasks()
   requestId.value='';requestSignature.value=''
 })}
-function evidenceFor(code:string){selectedEvidence.value=task.value?.result?.draft?.[code]?.evidenceBlockIds||[]}
+function evidenceFor(code:string){const d=task.value?.result?.draft?.[code];selectedEvidence.value=d?.rows?[...new Set(d.rows.flatMap(r=>Object.values(r).flatMap(c=>c.evidenceBlockIds||[])))]:d?.evidenceBlockIds||[]}
 function needNote(field:Field){
+  if(field.type==='table')return true
   const d=task.value?.result?.draft?.[field.code]
-  return !d||d.status!=='found'||d.issues.length>0||d.evidenceBlockIds.length===0||values.value[field.code]?.trim()!==(d.rawValue||'')
+  return !d||d.status!=='found'||d.issues.length>0||!d.evidenceBlockIds?.length||values.value[field.code]?.trim()!==(d.rawValue||'')
 }
 async function review(){await run(async()=>{
   if(!task.value||!confirmed.value)throw new Error('请先确认已逐项核对原文')
-  await api<Task>('/tasks/'+task.value.id+'/review','POST',{confirmed:confirmed.value,values:Object.fromEntries(visibleFields.value.map(f=>[f.code,values.value[f.code]?.trim()||null])),notes:notes.value})
+  await api<Task>('/tasks/'+task.value.id+'/review','POST',{confirmed:confirmed.value,values:Object.fromEntries(visibleFields.value.map(f=>[f.code,f.type==='table'?JSON.parse(values.value[f.code]||'[]'):values.value[f.code]?.trim()||null])),notes:notes.value})
   await openTask(task.value.id);await loadTasks();notice.value='审核通过，已持久化入库'
 })}
 async function exportRecord(id:string){await run(async()=>{
@@ -175,7 +198,7 @@ async function exportRecord(id:string){await run(async()=>{
   const url=URL.createObjectURL(await response.blob())
   const a=document.createElement('a');a.href=url;a.download='form-agent-'+id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 })}
-function navigate(id:typeof step.value){step.value=id;error.value='';notice.value='';if(id==='records')void run(loadTasks)}
+function navigate(id:typeof step.value){if(id!=='review'){eventSource?.close();eventSource=undefined}step.value=id;error.value='';notice.value='';if(id==='records')void run(loadTasks)}
 </script>
 <template>
   <div class="shell">
@@ -185,19 +208,19 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
       <div class="side-bottom">全 GLM · Schema 驱动<br><small>仅限开发测试 / 脱敏数据</small></div>
     </aside>
     <main>
-      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">MVP 0.4 · 本地工作台</span></header>
+      <header><div><span class="eyebrow">工作空间 / 文档结构化</span><h1>{{titles.find(t=>t.id===step)?.label.slice(3)}}</h1></div><span class="pill">V1.0 RC · 本地工作台</span></header>
       <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="message"/>
       <el-alert v-if="notice" :title="notice" type="success" show-icon :closable="false" class="message"/>
       <template v-if="step==='form'">
         <section class="panel">
           <div class="section-title"><div><h2>动态表单设计</h2><p>配置字段语义，发布后由程序自动生成提取 Prompt 与 JSON Schema。</p></div><el-button :disabled="busy" @click="addField">＋ 添加字段</el-button></div>
-          <div class="two"><label>表单名称<el-input v-model="schema.name"/></label><label>表单编码<el-input v-model="schema.formKey"/></label></div>
+          <div class="actions"><el-button @click="run(listDrafts)">加载草稿列表</el-button><el-select v-model="draftId" @change="draftRevision=0" placeholder="选择已保存草稿"><el-option v-for="d in savedDrafts" :key="d.id" :label="d.schema.name+' · R'+d.revision" :value="d.id"/></el-select><el-button :disabled="!draftId" @click="loadDraft">打开</el-button><el-button @click="draftId='';draftRevision=0">另存新草稿</el-button><el-button type="primary" @click="saveDraft">保存草稿</el-button></div><div class="two"><label>表单名称<el-input v-model="schema.name"/></label><label>表单编码<el-input v-model="schema.formKey"/></label></div>
           <div class="two"><label>行业<el-input v-model="schema.domain" placeholder="如 medical、contract"/></label><label>表单级提取规则<el-input v-model="schema.extractionRules" placeholder="例如同一次检查事件"/></label></div>
           <div v-for="(f,i) in schema.fields" :key="i" class="field-card">
             <div class="field-head"><strong>字段 {{i+1}}</strong><div><el-button size="small" :disabled="i===0" @click="moveField(i,-1)">上移</el-button><el-button size="small" :disabled="i===schema.fields.length-1" @click="moveField(i,1)">下移</el-button><el-button size="small" type="danger" plain @click="schema.fields.splice(i,1)">删除</el-button></div></div>
             <div class="field-grid">
               <label>名称<el-input v-model="f.label"/></label><label>编码<el-input v-model="f.code"/></label>
-              <label>类型<el-select v-model="f.type"><el-option label="文本" value="string"/><el-option label="数值" value="decimal"/><el-option label="整数" value="integer"/><el-option label="日期" value="date"/><el-option label="枚举" value="enum"/></el-select></label>
+              <label>类型<el-select v-model="f.type"><el-option label="文本" value="string"/><el-option label="数值" value="decimal"/><el-option label="整数" value="integer"/><el-option label="日期" value="date"/><el-option label="枚举" value="enum"/><el-option label="重复子表" value="table"/></el-select></label>
               <label>标准单位<el-input :model-value="f.unit||''" @update:model-value="f.unit=$event"/></label>
               <label>识别别名（逗号分隔）<el-input :model-value="f.aliases.join(',')" @update:model-value="f.aliases=$event.split(/[,，]/)"/></label>
               <label>提取语义<el-input v-model="f.description"/></label>
@@ -208,6 +231,7 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
               <label>依赖分组（同组共同提取）<el-input v-model="f.group"/></label>
               <el-checkbox v-model="f.required">必填字段</el-checkbox>
             </div>
+            <div v-if="f.type==='table'" class="field-card"><strong>子表列配置</strong><el-button size="small" @click="addColumn(f)">添加列</el-button><div v-for="(col,j) in f.children" :key="j" class="field-grid"><label>列名称<el-input v-model="col.label"/></label><label>列编码<el-input v-model="col.code"/></label><label>类型<el-select v-model="col.type"><el-option label="文本" value="string"/><el-option label="数值" value="decimal"/><el-option label="整数" value="integer"/><el-option label="日期" value="date"/><el-option label="枚举" value="enum"/></el-select></label><label>单位<el-input :model-value="col.unit||''" @update:model-value="col.unit=$event"/></label><label>提取描述<el-input v-model="col.description"/></label><label v-if="col.type==='enum'">选项<el-input :model-value="col.options.join(',')" @update:model-value="col.options=$event.split(/[,，]/)"/></label><el-checkbox v-model="col.required">必填</el-checkbox><el-button size="small" @click="f.children?.splice(j,1)">删除列</el-button></div></div>
           </div>
           <div class="actions"><el-button @click="schema={formKey:'blood_count',name:'血常规采集表',fields:sampleFields()}">加载示例</el-button><el-button type="primary" :loading="busy" @click="publish">发布表单版本 →</el-button></div>
         </section>
@@ -239,7 +263,7 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
         <section v-if="!task" class="panel"><h2>暂无审核任务</h2><el-button @click="step='extract'">开始采集</el-button></section>
         <template v-else>
           <section class="panel compact"><div class="section-title"><div><h2>{{activeForm?.schema.name}} · V{{activeForm?.version}}</h2><p>{{task.id}} · {{task.result?.mode||'任务'}}</p></div><span class="pill">{{statuses[task.status]||task.status}}</span></div>
-          <p v-if="task.result?.metrics">耗时 {{task.result.metrics.durationMs}} ms · OCR 缓存 {{task.result.metrics.ocrCacheHit?'命中':'未命中'}} · {{task.result.metrics.promptVersion}}</p><p v-if="task.result?.error" class="warn">{{task.result.error}}</p><el-button v-if="['PENDING','RUNNING'].includes(task.status)" :loading="busy" @click="run(()=>openTask(task!.id))">刷新任务</el-button><el-button v-if="task.status==='FAILED'" @click="step='extract'">创建新任务重试</el-button></section>
+          <p v-if="task.result?.metrics">耗时 {{task.result.metrics.durationMs}} ms · OCR 缓存 {{task.result.metrics.ocrCacheHit?'命中':'未命中'}} · {{task.result.metrics.promptVersion}}</p><p v-if="task.result?.error" class="warn">{{task.result.error}}</p><el-button v-if="['PENDING','RUNNING'].includes(task.status)" :loading="busy" @click="run(()=>openTask(task!.id))">刷新任务</el-button><el-button v-if="task.status==='FAILED'" :loading="busy" @click="retryTask">确认重试</el-button><el-button v-if="task.status==='PENDING'" :loading="busy" @click="cancelTask">取消排队</el-button></section>
           <div v-if="task.result?.draft" class="review-grid">
             <section class="panel"><h2>原始文档及 OCR 证据</h2><img v-if="task.input.imageDataUri.startsWith('data:image/')" :src="task.input.imageDataUri" class="preview" alt="原始文档">
               <a v-if="task.input.imageDataUri.startsWith('data:application/pdf')" :href="task.input.imageDataUri" :download="task.input.filename||'document.pdf'">下载原始 PDF 核对</a>
@@ -249,11 +273,11 @@ function navigate(id:typeof step.value){step.value=id;error.value='';notice.valu
             <section class="panel"><h2>结构化字段审核</h2>
               <div v-for="f in visibleFields" :key="f.code" class="review-field">
                 <div class="field-head"><strong>{{f.label}} <b v-if="f.required">*</b></strong><el-button size="small" @click="evidenceFor(f.code)">定位证据</el-button></div>
-                <el-button v-if="task.status==='REVIEW' && task.result?.mode==='live' && task.input.imageDataUri.startsWith('data:image/')" size="small" :loading="busy" @click="inspectVision(f.code)">GLM 视觉复核（原图）</el-button>
+                <el-button v-if="f.type!=='table' && task.status==='REVIEW' && task.result?.mode==='live' && task.input.imageDataUri.startsWith('data:image/')" size="small" :loading="busy" @click="inspectVision(f.code)">GLM 视觉复核（原图）</el-button>
                 <div v-if="visionSuggestions[f.code]" class="evidence"><small>视觉建议（未自动回填）</small>{{visionSuggestions[f.code].status}} · {{visionSuggestions[f.code].rawValue??'未确认'}} {{visionSuggestions[f.code].rawUnit||''}}<div>{{visionSuggestions[f.code].quote}}</div></div>
                 <p class="raw">AI 原值：{{task.result.draft?.[f.code]?.rawValue??'未提取'}} {{task.result.draft?.[f.code]?.rawUnit||''}} · 目标单位 {{f.unit||'无'}}</p>
                 <div v-if="task.result.draft?.[f.code]?.issues?.length" class="warn">{{task.result?.draft?.[f.code]?.issues.join(' / ')}}</div>
-                <el-select v-if="f.type==='enum'" v-model="values[f.code]" clearable :disabled="task.status!=='REVIEW'"><el-option v-for="o in f.options" :key="o" :label="o" :value="o"/></el-select>
+                <el-input v-if="f.type==='table'" type="textarea" :rows="8" v-model="values[f.code]" :disabled="task.status!=='REVIEW'" placeholder="JSON 行数组；每个单元格为字符串或 null"/><el-select v-else-if="f.type==='enum'" v-model="values[f.code]" clearable :disabled="task.status!=='REVIEW'"><el-option v-for="o in f.options" :key="o" :label="o" :value="o"/></el-select>
                 <el-input v-else v-model="values[f.code]" :disabled="task.status!=='REVIEW'" placeholder="请输入核对后的值"/>
                 <label v-if="task.status==='REVIEW'">修正/异常说明{{needNote(f)?'（必填）':''}}<el-input v-model="notes[f.code]" placeholder="依据原文说明修正原因"/></label>
               </div>

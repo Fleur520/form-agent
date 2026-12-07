@@ -64,7 +64,7 @@ public class WorkflowController {
             if (!code.matches("[A-Za-z][A-Za-z0-9_]{0,63}") || !codes.add(code))
                 throw bad("Invalid or duplicate field code: " + code);
             String type = requiredText(field, "type", 20);
-            if (!Set.of("string", "integer", "decimal", "date", "enum").contains(type))
+            if (!Set.of("string", "integer", "decimal", "date", "enum", "table").contains(type))
                 throw bad("Unsupported field type: " + type);
             ObjectNode n = normalized.addObject();
             n.put("code", code);
@@ -81,6 +81,14 @@ public class WorkflowController {
             n.put("selectionStrategy", optionalText(field, "selectionStrategy", 100));
             n.put("group", optionalText(field, "group", 100));
             if (type.equals("enum") && n.path("options").isEmpty()) throw bad("Enum options required");
+            if (type.equals("table")) {
+                JsonNode children=field.path("children");
+                if (!children.isArray() || children.isEmpty() || children.size()>12) throw bad("Table requires 1-12 columns");
+                for(JsonNode child:children) if("table".equals(child.path("type").asText())) throw bad("Nested tables not supported");
+                ObjectNode nested=mapper.createObjectNode().put("formKey","nested").put("name","nested");
+                nested.set("fields",children);
+                n.set("children",normalizeForm(nested).path("fields"));
+            } else n.putArray("children");
         }
         return schema;
     }
@@ -145,6 +153,10 @@ public class WorkflowController {
             throw bad("PNG, JPEG or PDF required");
         ObjectNode input = mapper.createObjectNode();
         input.put("documentText", text); input.put("imageDataUri", image);
+        if (!image.isBlank()) {
+            String hash=storeDocument(image);
+            input.put("imageDataUri","");input.put("documentHash",hash);
+        }
         input.put("filename", optionalText(body, "filename", 255));
         int inserted = db.update("""
             INSERT INTO extraction_task(id,form_version_id,idempotency_key,status,input_json,attempts)
@@ -152,11 +164,28 @@ public class WorkflowController {
             """, id, formId, id.toString(), input.toString());
         if (inserted == 0) {
             Map<String,Object> existing = task(id);
-            if (!formId.toString().equals(existing.get("formVersionId").toString()) || !input.equals(existing.get("input")))
+            if (!formId.toString().equals(existing.get("formVersionId").toString()) || !hydrateInput(input).equals(existing.get("input")))
                 throw conflict("Task ID already used for a different input");
             return existing;
         }
         return task(id);
+    }
+    private String storeDocument(String content) {
+        // Content-addressed source storage; hash includes the MIME prefix.
+        String hash;
+        try {
+            hash=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch(java.security.NoSuchAlgorithmException ex){throw new IllegalStateException(ex);}
+        db.update("INSERT INTO document_blob(sha256,content) VALUES(?,?) ON CONFLICT DO NOTHING",hash,content);
+        return hash;
+    }
+    JsonNode hydrateInput(JsonNode stored) {
+        if(!stored.path("documentHash").isTextual())return stored;
+        ObjectNode result=(ObjectNode)stored.deepCopy();
+        String content=db.queryForObject("SELECT content FROM document_blob WHERE sha256=?",String.class,stored.path("documentHash").asText());
+        result.put("imageDataUri",content);
+        return result;
     }
     private UUID uuid(JsonNode body, String key) {
         try { return UUID.fromString(requiredText(body, key, 36)); }
@@ -187,7 +216,7 @@ public class WorkflowController {
         var rows = db.query("SELECT * FROM extraction_task WHERE id=?", (rs,i)-> {
             Map<String,Object> m = new LinkedHashMap<>();
             m.put("id",rs.getObject("id")); m.put("formVersionId",rs.getObject("form_version_id"));
-            m.put("status",rs.getString("status")); m.put("input",parse(rs.getObject("input_json")));
+            m.put("status",rs.getString("status")); m.put("input",hydrateInput(parse(rs.getObject("input_json"))));
             m.put("attempts",rs.getInt("attempts")); m.put("updatedAt",rs.getTimestamp("updated_at").toInstant().toString());
             m.put("result",parse(rs.getObject("result_json"))); m.put("review",parse(rs.getObject("review_json")));
             m.put("createdAt",rs.getTimestamp("created_at").toInstant().toString());
@@ -231,6 +260,22 @@ public class WorkflowController {
             allowed.add(code);
             if (!values.has(code)) throw bad("Missing review field: " + code);
             JsonNode v = values.path(code), original = draft.path(code);
+            if ("table".equals(field.path("type").asText())) {
+                if (!v.isArray() || v.size()>100 || (v.isEmpty() && field.path("required").asBoolean(false))) throw bad("Invalid table: "+code);
+                String note=optionalText(notes,code,2000);
+                if(note.isBlank())throw bad("Table review reason required: "+code);
+                ArrayNode rows=normalized.putArray(code);
+                ObjectNode childSchema=mapper.createObjectNode();childSchema.set("fields",field.path("children"));
+                for(int i=0;i<v.size();i++){
+                    if(!v.get(i).isObject())throw bad("Invalid table row: "+code);
+                    ObjectNode rowBody=mapper.createObjectNode().put("confirmed",true);
+                    rowBody.set("values",v.get(i));ObjectNode rowNotes=rowBody.putObject("notes");
+                    for(JsonNode child:field.path("children"))rowNotes.put(child.path("code").asText(),note);
+                    rows.add(normalizeReview(childSchema,original.path("rows").path(i),rowBody).path("values"));
+                }
+                ObjectNode a=audit.putObject(code);a.put("note",note);a.set("original",original);a.set("reviewedRows",rows.deepCopy());
+                continue;
+            }
             if (!v.isNull() && !v.isTextual()) throw bad("Review values must be strings or null");
             String raw = v.isNull() ? "" : v.asText().trim();
             if (raw.length() > 10000) throw bad("Value too long: " + code);

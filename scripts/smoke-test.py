@@ -90,3 +90,37 @@ preview=api("/copilot/preview",{"schema":applied["schema"]})
 assert preview["artifact"]["artifactHash"]
 api(proposal_path+"/apply",{"confirmed":True,"schema":schema},409)
 print("PASS: Copilot proposal and prompt preview gates")
+
+
+# v1.0 RC: persistent draft revision and nested row contract.
+draft=api("/drafts",{"schema":schema})
+assert draft["revision"]==1
+def put_draft(draft_id, revision):
+    request=urllib.request.Request(BASE+"/drafts/"+draft_id,
+        data=json.dumps({"schema":schema,"revision":revision}).encode(),
+        headers={"Content-Type":"application/json"},method="PUT")
+    with urllib.request.urlopen(request,timeout=30) as response:return json.load(response)
+assert put_draft(draft["id"],1)["revision"]==2
+assert api("/drafts/"+draft["id"])["revision"]==2
+table_schema={"formKey":"rows_"+uuid.uuid4().hex,"name":"Synthetic medication rows","fields":[
+    {"code":"meds","label":"Medications","type":"table","required":True,"children":[
+        {"code":"drug","label":"Drug","type":"string","required":True},
+        {"code":"dose","label":"Dose","type":"decimal","required":True}
+    ]}
+]}
+version=api("/forms/publish",table_schema)
+row_id=str(uuid.uuid4())
+rowtask=api("/tasks",{"taskId":row_id,"formVersionId":version["id"],"documentText":"meds|drug=A|dose=5\nmeds|drug=B|dose=10"})
+for _ in range(60):
+    if rowtask["status"] not in ("PENDING","RUNNING"):break
+    time.sleep(1)
+    rowtask=api("/tasks/"+row_id)
+assert rowtask["status"]=="REVIEW",rowtask
+assert len(rowtask["result"]["draft"]["meds"]["rows"])==2
+assert api("/tasks/"+row_id+"/status")["status"]=="REVIEW"
+rowreview={"confirmed":True,"values":{"meds":[{"drug":"A","dose":"5"},{"drug":"B","dose":"10"}]},"notes":{"meds":"Checked synthetic row boundaries"}}
+api("/tasks/"+row_id+"/review",{**rowreview,"notes":{}},400)
+assert api("/tasks/"+row_id+"/review",rowreview)["status"]=="COMPLETED"
+assert api("/tasks/"+row_id+"/export")["values"]["meds"][1]["dose"]==10
+assert api("/admin/metrics")["reviewed"]>=2
+print("PASS: persistent drafts, repeated row extraction/review, task status, metrics")
